@@ -36,6 +36,48 @@ pip install hid
 python main.py
 ```
 
+## Mixed-reality derby (Meta Quest)
+
+`derby_mr.html` throws life-size pitches through your real room. The bat is a
+Quest controller, tracked in space, so contact depends on where the bat was.
+
+Serve the folder:
+
+```powershell
+.venv\Scripts\python.exe -m http.server 8090 --bind 127.0.0.1
+```
+
+**Without a headset:** open http://localhost:8090/derby_mr.html and click to
+pitch, click again to swing. "Simulate a headset" (or `?emulate=1`) runs the
+real mixed-reality code in Meta's emulator: P pitches, S swings.
+
+**On a Quest:** turn on developer mode for the headset, install Android
+platform-tools (for `adb`), plug in over USB and accept the prompt in the
+headset. Then:
+
+```powershell
+adb reverse tcp:8090 tcp:8090
+```
+
+Open http://localhost:8090/derby_mr.html in the headset's browser. It has to be
+`localhost`: browsers refuse WebXR on a plain http LAN address.
+
+| Control | Does |
+|---|---|
+| Trigger | Throw a pitch; that hand holds the bat |
+| A / X | Set home plate beside you, pitcher where you are looking |
+| B / Y | Switch batting sides |
+| Stick left / right | Change pitch speed |
+
+**Joy-Cons instead:** run `derby_bridge_server.py`, also run
+`adb reverse tcp:8765 tcp:8765`, and connect from the start panel. This scores
+timing and power only. If good swings read late, enter that many milliseconds
+as display lag.
+
+Physics and scoring are in `derby_mr_core.js`. Difficulty, contact forgiveness
+and bat power are the `PRESETS` at the top. Tests:
+`node --test tests/derby_mr_core.test.js`
+
 ## Structure
 
 Core engine — sport-agnostic, shared by every sport:

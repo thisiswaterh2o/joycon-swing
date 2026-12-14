@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Run Derby: mixed reality</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --panel:#10283A; --raised:#1B394F; --rule:#31536B; --text:#F5F9FB; --muted:#B3C8D6; --accent:#FAC775; --on-accent:#2A1B04; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { overflow:hidden; background:var(--panel); color:var(--text); font:500 16px/1.45 'Archivo','Segoe UI',system-ui,sans-serif; }
+  [hidden] { display:none !important; }
+  #view { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #panel { position:fixed; z-index:1; left:24px; top:24px; width:min(380px, calc(100vw - 48px)); max-height:calc(100vh - 48px); overflow:auto;
+           background:rgba(16,40,58,0.94); border:1px solid var(--rule); border-radius:8px; padding:22px; }
+  h1 { margin:0 0 6px; font-size:26px; line-height:1.1; font-weight:800; }
+  p { margin:0 0 14px; color:var(--muted); }
+  button { font:inherit; color:var(--text); background:var(--raised); border:1px solid var(--rule); border-radius:6px; min-height:44px; padding:8px 14px; cursor:pointer; }
+  button:hover { border-color:var(--muted); }
+  button:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  button:disabled { opacity:.55; cursor:default; }
+  #enter { width:100%; min-height:56px; background:var(--accent); border-color:var(--accent); color:var(--on-accent); font-size:19px; font-weight:700; }
+  #speeds { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:14px 0; }
+  #speeds button { padding:6px 2px; line-height:1.2; }
+  #speeds small { display:block; color:var(--muted); }
+  #speeds button[aria-pressed=true] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0 0 14px; font-size:15px; }
+  dt { font-weight:700; } dd { margin:0; color:var(--muted); }
+  details { border-top:1px solid var(--rule); padding-top:12px; } summary { cursor:pointer; font-weight:700; }
+  details p { margin-top:8px; font-size:15px; }
+  input { font:inherit; width:80px; color:var(--text); background:var(--raised); border:1px solid var(--rule); border-radius:6px; padding:8px; }
+  #status { min-height:1.45em; margin:12px 0; color:var(--text); }
+  .warn { font-size:15px; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<main id="panel">
+  <h1>Home Run Derby</h1>
+  <p>Real-size pitches, thrown through your own room.</p>
+  <button id="enter" disabled>Checking for a headset…</button>
+  <button id="simulate" hidden style="width:100%;margin-top:8px">Simulate a headset on this computer</button>
+  <div id="status" role="status"></div>
+  <div id="speeds" role="group" aria-label="Pitch speed"></div>
+  <dl id="controls"></dl>
+  <p class="warn">Clear at least 7 ft in every direction, and wear the wrist strap.</p>
+  <details>
+    <summary>Use a Joy-Con instead</summary>
+    <p>Start <code>derby_bridge_server.py</code>, connect, then tap ZR for a pitch. Joy-Cons score timing and power, not where the bat was.</p>
+    <p><label>Display lag to subtract (ms) <input id="lag" type="number" min="0" max="300" step="5" value="0"></label></p>
+    <button id="joycon">Connect Joy-Cons</button>
+  </details>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="derby_mr_core.js"></script>
+<script>
+'use strict';
+var C = DerbyCore, FT = C.M_PER_FT;
+var $ = function (id) { return document.getElementById(id); };
+var EMULATE = new URLSearchParams(location.search).has('emulate');
+
+/* =========================================================================
+   SCENE. World units are meters (WebXR). Everything to do with the field sits
+   in `field`, which is scaled so its children are in feet, like derby_ui.html,
+   and is moved and turned to put home plate next to the player.
+   ========================================================================= */
+var renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, alpha: true });
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+var scene = new THREE.Scene();
+var camera = new THREE.PerspectiveCamera(60, 1, 0.05, 400);
+scene.add(new THREE.HemisphereLight(0xFFFFFF, 0x8A8F94, 0.95));
+var sun = new THREE.DirectionalLight(0xFFF4E0, 0.7);
+sun.position.set(2, 6, 3);
+scene.add(sun);
+
+var field = new THREE.Group();
+field.scale.setScalar(FT);
+scene.add(field);
+
+function mesh(geo, mat, parent) { var m = new THREE.Mesh(geo, mat); (parent || field).add(m); return m; }
+function rgb(hex) { return new THREE.Color(hex).convertSRGBToLinear(); }   // r128 expects linear colors
+function line(hex) { return new THREE.LineBasicMaterial({ color: rgb(hex) }); }
+function flat(color, opacity) {
+  return new THREE.MeshBasicMaterial({ color: rgb(color), transparent: opacity < 1, opacity: opacity, side: THREE.DoubleSide, depthWrite: opacity === 1 });
+}
+
+/* Stand-in ground and sky, hidden in mixed reality so your room shows. */
+var backdrop = new THREE.Group();
+field.add(backdrop);
+var ground = mesh(new THREE.CircleGeometry(700, 64), flat(0x24503A, 1), backdrop);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = -0.05;
+
+/* Home plate, point toward the catcher */
+var plateShape = new THREE.Shape();
+[[-0.71, 0.71], [0.71, 0.71], [0.71, 0], [0, -0.71], [-0.71, 0]].forEach(function (p, i) { plateShape[i ? 'lineTo' : 'moveTo'](p[0], p[1]); });
+var plate = mesh(new THREE.ShapeGeometry(plateShape), flat(0xF5F2E8, 1));
+plate.rotation.x = -Math.PI / 2;
+plate.position.set(0, 0.03, C.PLATE_Z);
+
+/* Batter's box: where to stand */
+var box = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(
+  [[-1.5, -3], [1.5, -3], [1.5, 3], [-1.5, 3]].map(function (p) { return new THREE.Vector3(p[0], 0.03, p[1]); })),
+  line(0xFAC775));
+field.add(box);
+
+/* Outfield wall, drawn faintly at its true distance */
+(function () {
+  var N = 60, pos = [], idx = [], top = [];
+  for (var i = 0; i <= N; i++) {
+    var a = -C.WALL_ANGLE + 2 * C.WALL_ANGLE * i / N, r = C.wallDistance(a), t = a * Math.PI / 180;
+    var x = r * Math.sin(t), z = C.PLATE_Z - r * Math.cos(t);
+    pos.push(x, 0, z, x, C.WALL_HEIGHT, z);
+    top.push(new THREE.Vector3(x, C.WALL_HEIGHT, z));
+    if (i < N) { var k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  }
+  var g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  mesh(g, flat(0x2E8B67, 0.45));
+  field.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(top), line(0xFAC775)));
+})();
+
+/* Release marker: a ring that closes as the pitch is about to leave */
+var release = mesh(new THREE.RingGeometry(0.86, 1, 40), flat(0xFAC775, 0.9));
+release.position.set(C.RELEASE.x, C.RELEASE.y, C.RELEASE.z);
+var mound = mesh(new THREE.CircleGeometry(4, 40), flat(0xB98A5E, 0.5));
+mound.rotation.x = -Math.PI / 2;
+mound.position.set(0, 0.02, -59);
+
+/* Strike zone */
+var cells = C.ZONES.map(function (zone) {
+  var geo = new THREE.PlaneGeometry(C.CELL_W * 0.94, C.CELL_H * 0.94);
+  var fill = mesh(geo, flat(0xFAC775, 0));
+  var edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0.5, depthWrite: false }));
+  field.add(edge);
+  return { zone: zone, fill: fill, edge: edge };
+});
+
+/* Ball, with a dark shell so it still reads against a white wall */
+function ballTexture() {
+  var c = document.createElement('canvas'); c.width = c.height = 256;
+  var g = c.getContext('2d');
+  g.fillStyle = '#FCFAF4'; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = '#C1272D'; g.lineWidth = 8;
+  [58, 198].forEach(function (x) { g.beginPath(); g.moveTo(x, 0); g.quadraticCurveTo(x + (x < 128 ? 60 : -60), 128, x, 256); g.stroke(); });
+  var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+}
+var ball = mesh(new THREE.SphereGeometry(C.BALL_RADIUS_FT, 24, 16), new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.6 }));
+mesh(new THREE.SphereGeometry(C.BALL_RADIUS_FT * 1.14, 24, 16), new THREE.MeshBasicMaterial({ color: rgb(0x0B1620), side: THREE.BackSide }), ball);
+ball.visible = false;
+var ballShadow = mesh(new THREE.CircleGeometry(0.22, 20), flat(0x000000, 0.4));
+ballShadow.rotation.x = -Math.PI / 2;
+ballShadow.visible = false;
+
+/* Trail on hit balls */
+var TRAIL = 48;
+var trail = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), flat(0xFAC775, 0.75), TRAIL);
+trail.frustumCulled = false;
+trail.count = 0;
+field.add(trail);
+
+/* Bat: built along +Y from the hand, in feet */
+function makeBat() {
+  var g = new THREE.Group();
+  var wood = new THREE.MeshStandardMaterial({ color: rgb(0xC69B63), roughness: 0.5 });
+  var profile = [[0, C.BAT.knob - 0.04], [0.085, C.BAT.knob - 0.03], [0.085, C.BAT.knob + 0.03], [0.042, C.BAT.knob + 0.07]];
+  for (var s = -0.3; s < C.BAT.tip; s += 0.15) profile.push([C.batRadius(s), s]);
+  profile.push([0.1, C.BAT.tip - 0.04], [0.06, C.BAT.tip], [0, C.BAT.tip]);
+  mesh(new THREE.LatheGeometry(profile.map(function (p) { return new THREE.Vector2(p[0], p[1]); }), 20), wood, g);
+  var grip = mesh(new THREE.CylinderGeometry(0.047, 0.047, 0.72, 14), new THREE.MeshStandardMaterial({ color: rgb(0x23282C), roughness: 0.9 }), g);
+  grip.position.y = -0.08;
+  return g;
+}
+var bat = makeBat();
+field.add(bat);
+var UP = new THREE.Vector3(0, 1, 0);
+function setBat(pose) {
+  bat.visible = !!pose;
+  if (!pose) return;
+  bat.position.set(pose.p.x, pose.p.y, pose.p.z);
+  bat.quaternion.setFromUnitVectors(UP, new THREE.Vector3(pose.d.x, pose.d.y, pose.d.z));
+}
+
+/* Scoreboard */
+var boardCanvas = document.createElement('canvas');
+boardCanvas.width = 1024; boardCanvas.height = 600;
+var boardTex = new THREE.CanvasTexture(boardCanvas);
+boardTex.encoding = THREE.sRGBEncoding;
+var board = mesh(new THREE.PlaneGeometry(4.4, 4.4 * 600 / 1024), new THREE.MeshBasicMaterial({ map: boardTex }));
+
+/* =========================================================================
+   STATE
+   ========================================================================= */
+var game = {
+  preset: 'easy', side: -1,          // -1: bats right (stands on the -x side of the plate), 1: bats left
+  bodyScale: 1, clock: 0, pitch: null, hit: null, batHand: 'right',
+  hits: 0, pitches: 0, homers: 0, best: 0,
+  title: 'Ready', big: '', detail: '', tone: '#F5F9FB'
+};
+var inXR = false, placed = false, joy = null;
+
+function controlsHint() {
+  if (joy) return 'Tap ZR for a pitch';
+  if (EMULATE) return 'P: pitch   S: swing';
+  return inXR ? 'Trigger: pitch    A/X: set plate    B/Y: switch sides    Stick: speed' : 'Click to pitch, click again to swing';
+}
+
+function fitText(g, text, weight, size, width) {
+  do { g.font = weight + ' ' + size + "px Archivo, 'Segoe UI', sans-serif"; size -= 4; } while (g.measureText(text).width > width && size > 20);
+}
+function drawBoard() {
+  var g = boardCanvas.getContext('2d'), p = C.PRESETS[game.preset];
+  g.fillStyle = '#10283A'; g.fillRect(0, 0, 1024, 600);
+  g.fillStyle = game.tone; fitText(g, game.title, 800, 84, 940); g.fillText(game.title, 42, 110);
+  if (game.big) { g.fillStyle = '#FAC775'; g.font = "800 170px Archivo, 'Segoe UI', sans-serif"; g.fillText(game.big, 36, 280); }
+  g.fillStyle = '#F5F9FB'; fitText(g, game.detail, 500, 46, 940); g.fillText(game.detail, 42, game.big ? 350 : 190);
+  g.fillStyle = '#31536B'; g.fillRect(42, 400, 940, 3);
+  g.fillStyle = '#F5F9FB'; g.font = "700 44px Archivo, 'Segoe UI', sans-serif";
+  g.fillText('Homers ' + game.homers + '     Best ' + game.best + ' ft     Hits ' + game.hits + '/' + game.pitches, 42, 464);
+  g.fillStyle = '#B3C8D6';
+  fitText(g, p.label + ', ' + p.speed + ' mph    Bats ' + (game.side < 0 ? 'right' : 'left'), 500, 38, 940);
+  g.fillText(p.label + ', ' + p.speed + ' mph    Bats ' + (game.side < 0 ? 'right' : 'left'), 42, 516);
+  fitText(g, controlsHint(), 500, 38, 940); g.fillText(controlsHint(), 42, 568);
+  boardTex.needsUpdate = true;
+}
+function announce(title, big, detail, tone) {
+  game.title = title; game.big = big || ''; game.detail = detail || ''; game.tone = tone || '#F5F9FB';
+  drawBoard();
+  if (!inXR) say([title, big, detail].filter(Boolean).join(', '));   // the board is small on a monitor
+}
+
+function layoutField() {
+  var s = game.side;
+  box.position.set(s * 2.8, 0, C.PLATE_Z);
+  // Low and on the plate side, under the flight of anything hit well
+  board.position.set(-s * 4.5, 2.3, -9);
+  board.rotation.set(0, Math.atan2(s * 2.8 + s * 4.5, 10.5), 0);
+  cells.forEach(function (c) {
+    var p = C.zoneCenter(c.zone, game.bodyScale);
+    c.fill.position.set(p.x, p.y, p.z);
+    c.edge.position.copy(c.fill.position);
+  });
+  drawBoard();
+}
+
+function setPreset(name) {
+  game.preset = name;
+  [].forEach.call($('speeds').children, function (b) { b.setAttribute('aria-pressed', b.dataset.preset === name); });
+  if (joy) joy.send(JSON.stringify({ type: 'set_difficulty', speed_mph: C.PRESETS[name].speed }));
+  drawBoard();
+}
+
+/* Put home plate beside the player, with the pitcher where they are looking.
+   A batter already looks at the pitcher, so this works from the stance. */
+var headPos = new THREE.Vector3(), headDir = new THREE.Vector3();
+function placeField(head) {
+  headPos.setFromMatrixPosition(head.matrixWorld);
+  headDir.set(0, 0, -1).transformDirection(head.matrixWorld);
+  if (Math.hypot(headDir.x, headDir.z) < 0.2) return false;       // looking at floor or ceiling: no direction to use
+  var yaw = Math.atan2(-headDir.x, -headDir.z);
+  field.rotation.set(0, yaw, 0);
+  var stand = new THREE.Vector3(game.side * 2.8, 0, C.PLATE_Z).multiplyScalar(FT).applyAxisAngle(UP, yaw);
+  field.position.set(headPos.x - stand.x, 0, headPos.z - stand.z);
+  game.bodyScale = Math.max(0.6, Math.min(1.2, headPos.y / FT / 5.4));
+  field.updateMatrixWorld(true);
+  batTrack = null;
+  layoutField();
+  return true;
+}
+
+/* =========================================================================
+   SOUND
+   ========================================================================= */
+var audio = null;
+function wakeAudio() {
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  audio.resume();
+}
+function noise(sec, type, f0, f1, gain, q) {
+  if (!audio) return;
+  var t = audio.currentTime, buf = audio.createBuffer(1, audio.sampleRate * sec, audio.sampleRate), d = buf.getChannelData(0);
+  for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  var src = audio.createBufferSource(), flt = audio.createBiquadFilter(), g = audio.createGain();
+  src.buffer = buf; flt.type = type; flt.Q.value = q || 1;
+  flt.frequency.setValueAtTime(f0, t); flt.frequency.exponentialRampToValueAtTime(f1, t + sec);
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + sec);
+  src.connect(flt); flt.connect(g); g.connect(audio.destination); src.start();
+}
+function tone(f, at, sec, gain) {
+  if (!audio) return;
+  var t = audio.currentTime + at, o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'triangle'; o.frequency.value = f;
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + sec);
+  o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + sec);
+}
+function crack(mph) { var p = Math.min(1, mph / 110); noise(0.22, 'bandpass', 2400, 350, 0.3 + p * 0.5, 1.2); tone(190, 0, 0.09, 0.25 + p * 0.3); }
+function fanfare() { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, i * 0.11, 0.35, 0.18); }); }
+
+/* =========================================================================
+   PITCH AND HIT
+   ========================================================================= */
+var WINDUP_SEC = 1.3;
+
+function startPitch(source) {
+  // A hit can be skipped once it has come down; a pitch in the air cannot.
+  if (game.pitch || (game.hit && game.clock < game.hit.start + Math.min(2.5, game.hit.sim.landSec))) return false;
+  endHit();
+  var preset = C.PRESETS[game.preset];
+  var zone = C.ZONES[Math.floor(Math.random() * C.ZONES.length)];
+  var plan = C.simulatePitch(C.zoneTarget(zone, game.bodyScale), preset.speed);
+  // The Joy-Con bridge times swings against a fixed arm-to-contact interval.
+  var windup = source === 'joycon' ? Math.max(0.12, C.idealContactMs(preset.speed) / 1000 - plan.flightSec) : WINDUP_SEC;
+  game.pitch = { source: source, zone: zone, plan: plan, windup: windup, start: game.clock, preset: preset,
+                 closest: { gap: Infinity }, peak: 0, peakAt: 0, result: null };
+  var aid = game.preset === 'lob' || game.preset === 'easy';
+  cells.forEach(function (c) { c.fill.material.opacity = aid && c.zone === zone ? 0.4 : 0; });
+  announce('Pitch coming');
+  return true;
+}
+
+function launchBall(launch, from, at) {
+  var sim = C.simulateHit(launch, from);
+  endPitch();
+  game.hit = { sim: sim, start: at, bounce: 0, walled: false, announced: false, launch: launch };
+  game.pitches++; game.hits++;
+  crack(launch.mph);
+  buzz(Math.min(1, 0.35 + launch.mph / 140), 70);
+  announce('Contact', '', Math.round(launch.mph) + ' mph off the bat');
+}
+
+function callHit(h) {
+  h.announced = true;
+  var s = h.sim, good = s.clearsWall;
+  if (!s.foul) game.best = Math.max(game.best, s.carryFt);
+  if (good) { game.homers++; fanfare(); }
+  var detail = Math.round(h.launch.mph) + ' mph exit, ' + Math.round(h.launch.launchDeg) + '° launch';
+  if (h.launch.batMph) detail += ', ' + Math.round(h.launch.batMph) + ' mph bat';
+  announce(s.label + (good ? '!' : ''), s.carryFt + ' ft', detail, good ? '#A6DB6C' : s.foul ? '#FF8A6B' : '#F5F9FB');
+}
+
+function endPitch() {
+  game.pitch = null;
+  cells.forEach(function (c) { c.fill.material.opacity = 0; });
+}
+function endHit() { game.hit = null; trail.count = 0; ball.visible = ballShadow.visible = false; }
+
+function missPitch(p) {
+  game.pitches++;
+  endPitch();
+  ball.visible = ballShadow.visible = false;
+  if (p.source === 'joycon') {
+    var off = p.result && p.result.offset;
+    announce('Swing and miss', '', off == null ? 'No swing picked up' : Math.round(Math.abs(off)) + ' ms ' + (off < 0 ? 'early' : 'late'), '#FF8A6B');
+  } else if (p.peak > 7) {
+    announce('Swing and miss', '', C.missAdvice(p.closest, (p.peakAt - p.windup - p.plan.flightSec) * 1000), '#FF8A6B');
+  } else {
+    announce('Strike looking', '', 'That one was in the zone');
+  }
+}
+
+function showBall(p, spin) {
+  ball.visible = true;
+  ball.position.set(p.x, p.y, p.z);
+  ball.rotation.x += spin;
+  // Keep a hit ball visible once it is too far away to fill a pixel or two
+  ball.scale.setScalar(Math.max(1, Math.hypot(p.x, p.z - C.PLATE_Z) * 0.0045 / C.BALL_RADIUS_FT));
+  ballShadow.visible = p.y > 0;
+  ballShadow.position.set(p.x, 0.02, p.z);
+}
+
+function updatePitch(now, dt, batA, batB) {
+  var p = game.pitch, t = now - p.start - p.windup, T = p.plan.flightSec;
+  release.scale.setScalar(t < 0 ? 0.25 + 1.6 * Math.min(1, -t / p.windup) : 0.25);
+  if (t < 0) return;
+  var t0 = Math.max(0, t - dt), a = C.sampleAt(p.plan.points, t0), b = C.sampleAt(p.plan.points, t);
+
+  if (p.source === 'tracked' && batA && batB && dt > 0) {
+    var speed = C.tipSpeed(batA, batB, dt);
+    if (speed > p.peak && speed < C.MAX_BAT_SPEED && t < T + 0.35) { p.peak = speed; p.peakAt = t + p.windup; }
+    // Only test near the plate, and only over the part of the frame the ball existed
+    if (b.z > -8 && t - t0 > 1e-4) {
+      var sweep = C.sweepContact(batA, batB, a, b, p.preset.assist);
+      if (sweep.closest.gap < p.closest.gap) p.closest = sweep.closest;
+      if (sweep.hit) {
+        var k = FT / (t - t0);
+        var launch = C.resolveContact(sweep.hit, batA, batB, { x: (b.x - a.x) * k, y: (b.y - a.y) * k, z: (b.z - a.z) * k }, dt, p.preset.power);
+        if (launch) { launchBall(launch, sweep.hit.ball, now - dt * (1 - sweep.hit.u)); return; }
+      }
+    }
+  }
+  if (p.source === 'joycon' && p.result) {
+    if (p.result.launch) {
+      var at = Math.max(0, T + p.result.offset / 1000);
+      launchBall(p.result.launch, C.sampleAt(p.plan.points, at), now);
+      return;
+    }
+  }
+  var done = t >= (p.plan.points.length - 1) * 0.01 || b.z > C.PLATE_Z + 9;
+  if (!done) showBall(b, 0.35);
+  else ball.visible = ballShadow.visible = false;
+  // Give the Joy-Con bridge time to report; it waits for the swing to settle.
+  if (done && (p.source !== 'joycon' || p.result || t > T * 2 + 2.5)) missPitch(p);
+}
+
+var tmpM = new THREE.Matrix4();
+function updateHit(now) {
+  var h = game.hit, t = now - h.start, s = h.sim;
+  showBall(C.sampleAt(s.points, t), 0.45);
+  while (h.bounce < s.bounces.length && s.bounces[h.bounce].t <= t) {
+    var bn = s.bounces[h.bounce++];
+    noise(0.12, 'lowpass', 400 + bn.strength * 900, 200, 0.05 + bn.strength * 0.1);
+  }
+  if (s.hitsWall && !h.walled && t >= s.hitsWall.t) { h.walled = true; noise(0.25, 'lowpass', 300, 60, 0.4); }
+  if (!h.announced && t >= (s.hitsWall ? s.hitsWall.t : s.landSec)) callHit(h);
+
+  var n = 0;
+  for (var i = 1; i <= TRAIL; i++) {
+    var back = t - i * 0.03;
+    if (back < 0 || t > s.landSec + 1) break;
+    var q = C.sampleAt(s.points, back), r = Math.max(0.05, Math.hypot(q.x, q.z) * 0.003) * (1 - i / (TRAIL + 1));
+    trail.setMatrixAt(n++, tmpM.makeScale(r, r, r).setPosition(q.x, q.y, q.z));
+  }
+  trail.count = n;
+  trail.instanceMatrix.needsUpdate = true;
+  if (t > s.endSec + 0.8) endHit();
+}
+
+/* =========================================================================
+   INPUT: tracked controllers
+   ========================================================================= */
+var grips = [0, 1].map(function (i) {
+  var g = renderer.xr.getControllerGrip(i);
+  g.addEventListener('connected', function (e) { g.userData.source = e.data; });
+  g.addEventListener('disconnected', function () { g.userData.source = null; });
+  scene.add(g);
+  return g;
+});
+var rays = [renderer.xr.getController(0), renderer.xr.getController(1)];   // only tracked once asked for
+var held = {};
+
+function pressed(key, down) { var was = held[key]; held[key] = down; return down && !was; }
+
+function pollControllers(head) {
+  grips.forEach(function (g) {
+    var src = g.userData.source, pad = src && src.gamepad;
+    if (!pad) return;
+    var h = src.handedness, b = function (i) { return !!(pad.buttons[i] && pad.buttons[i].pressed); };
+    if (pressed(h + 'trigger', b(0)) && !game.pitch) {
+      if (game.batHand !== h) { game.batHand = h; batTrack = null; }
+      startPitch('tracked');
+    }
+    // Ignored mid-pitch: these are easy to brush while swinging
+    var place = pressed(h + 'place', b(4)), swap = pressed(h + 'swap', b(5));
+    var x = pad.axes.length > 2 ? pad.axes[2] : 0;
+    var step = pressed(h + 'right', x > 0.7) ? 1 : pressed(h + 'left', x < -0.7) ? -1 : 0;
+    if (game.pitch) return;
+    if (swap) { game.side *= -1; place = true; }
+    if (place) { endHit(); placeField(head); announce('Plate set', '', 'Look toward the pitcher and swing away'); }
+    if (step) {
+      var i = C.PRESET_ORDER.indexOf(game.preset) + step;
+      if (C.PRESET_ORDER[i]) setPreset(C.PRESET_ORDER[i]);
+    }
+  });
+}
+
+function buzz(strength, ms) {
+  grips.forEach(function (g) {
+    var src = g.userData.source, act = src && src.gamepad && src.gamepad.hapticActuators && src.gamepad.hapticActuators[0];
+    if (act && src.handedness === game.batHand) act.pulse(strength, ms);
+  });
+}
+
+/* WebXR's grip space is a rod through the fist: -Z points out past the thumb,
+   which is exactly where the barrel goes. */
+var vp = new THREE.Vector3(), vd = new THREE.Vector3(), inv = new THREE.Matrix4();
+function trackedBatPose() {
+  var g = grips.filter(function (g) { return g.visible && g.userData.source && g.userData.source.handedness === game.batHand; })[0];
+  if (!g) return null;
+  g.updateMatrixWorld(true);
+  inv.copy(field.matrixWorld).invert();
+  vp.setFromMatrixPosition(g.matrixWorld).applyMatrix4(inv);
+  vd.set(0, 0, -1).transformDirection(g.matrixWorld).transformDirection(inv);
+  return { p: { x: vp.x, y: vp.y, z: vp.z }, d: { x: vd.x, y: vd.y, z: vd.z } };
+}
+
+/* =========================================================================
+   INPUT: scripted swing, for trying the game without a headset. It goes
+   through the same contact code as a real one, so timing still matters.
+   ========================================================================= */
+var demo = null, LEAD = 0.11;
+function swingDemo() {
+  if (demo) return;
+  var p = game.pitch, y = 2.5 * game.bodyScale, x = 0;
+  if (p) { var aim = C.sampleAt(p.plan.points, p.plan.flightSec); x = aim.x; y = aim.y; }
+  demo = { start: game.clock, x: x, y: y - 0.06 * (p ? p.preset.assist : 1) };
+}
+/* blend runs 0 to 1 to 0: ease out of the stance, swing, ease back. */
+function demoSwing(now) {
+  var t = demo ? now - demo.start : 1;
+  if (t >= 0.9) { demo = null; return null; }
+  var s = game.side, u = t / LEAD, th = u < 1 ? -1.9 * (1 - u * u) : Math.min(1.5, 3.8 * (u - 1));
+  return {
+    blend: THREE.MathUtils.smoothstep(t, 0, 0.06) - THREE.MathUtils.smoothstep(t, 0.4, 0.9),
+    pose: {
+      p: { x: demo.x + s * 1.75, y: demo.y, z: C.PLATE_Z - Math.max(-1, Math.min(0.8, 16 * (t - LEAD))) },
+      d: { x: -s * Math.cos(th), y: 0, z: -Math.sin(th) }
+    }
+  };
+}
+function demoBatPose(now) {
+  var s = game.side, rest = { p: { x: s * 1.9, y: 3.6 * game.bodyScale, z: 2.6 }, d: { x: -s * 0.15, y: 0.9, z: 0.4 } };
+  var swing = demoSwing(now);
+  return swing ? C.batPoseAt(rest, swing.pose, swing.blend) : rest;
+}
+
+/* =========================================================================
+   INPUT: Joy-Cons through derby_bridge_server.py
+   ========================================================================= */
+var joyQuat = new THREE.Quaternion(), joyAt = 0;
+function connectJoycons() {
+  if (joy) { joy.close(); return; }
+  var ws = new WebSocket('ws://localhost:8765'), opened = false;
+  $('joycon').disabled = true;
+  ws.onopen = function () {
+    opened = true; joy = ws;
+    $('joycon').disabled = false; $('joycon').textContent = 'Disconnect Joy-Cons';
+    say('Joy-Cons connected. Tap ZR for a pitch.');
+    setPreset(game.preset);
+  };
+  ws.onclose = function () {
+    if (game.pitch && game.pitch.source === 'joycon') { endPitch(); ball.visible = ballShadow.visible = false; }
+    joy = null;
+    $('joycon').disabled = false; $('joycon').textContent = 'Connect Joy-Cons';
+    say(opened ? 'Joy-Cons disconnected.' : 'No Joy-Con bridge found. Start derby_bridge_server.py and try again.');
+    drawBoard();
+  };
+  ws.onmessage = function (e) {
+    var m = JSON.parse(e.data), now = performance.now();
+    if (m.type === 'motion') {
+      var dt = Math.min(0.05, (now - joyAt) / 1000), k = Math.PI / 180 * dt;
+      joyAt = now;
+      var w = new THREE.Vector3(-m.gy * k, -m.gz * k, -m.gx * k), a = w.length();   // same axis map as derby_ui.html
+      if (a > 1e-6) joyQuat.multiply(new THREE.Quaternion().setFromAxisAngle(w.divideScalar(a), a)).normalize();
+    } else if (m.type === 'pitch_start') {
+      if (startPitch('joycon')) joyQuat.identity();
+    } else if (m.type === 'result' && game.pitch && game.pitch.source === 'joycon') {
+      var p = game.pitch;
+      if (m.offset_ms === 999999) { p.result = { offset: null }; return; }
+      var offset = m.offset_ms - (Number($('lag').value) || 0);
+      p.result = { offset: offset, launch: C.scoreJoyconSwing(offset, m.peak_gyro, p.preset, p.zone) };
+    }
+  };
+}
+function joyconBatPose() {
+  var s = game.side;
+  var d = new THREE.Vector3(0, 1, 0).applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, s * 0.35, s * 0.5)).multiply(joyQuat));
+  return { p: { x: s * 1.6, y: 3.4 * game.bodyScale, z: 1.9 }, d: { x: d.x, y: d.y, z: d.z } };
+}
+
+/* =========================================================================
+   MAIN LOOP
+   ========================================================================= */
+var last = null, batTrack = null;   // batTrack: last frame's bat pose
+
+function frame(timeMs) {
+  var now = timeMs / 1000, dt = last === null ? 0 : now - last;
+  last = game.clock = now;
+
+  if (inXR) {
+    var head = renderer.xr.getCamera(camera);
+    if (!placed && head.matrixWorld.elements[13] > 0.3) placed = placeField(head);
+    if (EMULATE) driveEmulatedController();
+    pollControllers(head);
+  }
+  var usesJoycon = joy && (!game.pitch || game.pitch.source === 'joycon');
+  var pose = usesJoycon ? joyconBatPose() : inXR ? trackedBatPose() : demoBatPose(now);
+  setBat(pose);
+
+  // After a stall the straight-line sweep between poses means nothing
+  var usable = dt > 0 && dt < 0.1;
+  if (game.pitch) updatePitch(now, dt, usable ? batTrack : null, usable ? pose : null);
+  else release.scale.setScalar(1);
+  if (game.hit) updateHit(now);
+  batTrack = pose;
+
+  if (!inXR) {
+    camera.position.set(-game.side * 1.2 * FT, 5.4 * FT, 11 * FT);
+    camera.lookAt(0, 3.4 * FT, -20 * FT);
+  }
+  renderer.render(scene, camera);
+}
+
+function resize() {
+  if (renderer.xr.isPresenting) return;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  // Center the view in the space beside the start panel
+  var shift = innerWidth > 700 ? ($('panel').offsetWidth + 24) / 2 : 0;
+  camera.setViewOffset(innerWidth, innerHeight, -shift, 0, innerWidth, innerHeight);
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+/* =========================================================================
+   SESSION
+   ========================================================================= */
+function say(text) { $('status').textContent = text; }
+var xrMode = null;
+
+function findHeadset() {
+  if (!navigator.xr) return Promise.resolve(null);
+  return navigator.xr.isSessionSupported('immersive-ar').then(function (ar) {
+    if (ar) return 'immersive-ar';
+    return navigator.xr.isSessionSupported('immersive-vr').then(function (vr) { return vr ? 'immersive-vr' : null; });
+  }).catch(function () { return null; });
+}
+
+function resetField() {
+  field.position.set(0, 0, 0); field.rotation.set(0, 0, 0);
+  game.bodyScale = 1;
+  layoutField();
+}
+
+function enterXR() {
+  wakeAudio();
+  $('enter').disabled = true;
+  navigator.xr.requestSession(xrMode, { requiredFeatures: ['local-floor'] }).then(function (session) {
+    var rates = session.supportedFrameRates;
+    if (rates && session.updateTargetFrameRate) {
+      var best = Math.max.apply(null, [].filter.call(rates, function (r) { return r <= 90; }));
+      if (isFinite(best)) session.updateTargetFrameRate(best).catch(function () {});
+    }
+    session.addEventListener('end', function () {
+      inXR = false; placed = false; held = {}; batTrack = null; endPitch(); endHit();
+      backdrop.visible = true;
+      $('panel').hidden = false; $('enter').disabled = false;
+      resetField();
+      setTimeout(resize, 0);   // three.js is still presenting until its own 'end' handler runs
+    });
+    return renderer.xr.setSession(session).then(function () {
+      endPitch(); endHit(); demo = null; batTrack = null;
+      inXR = true; placed = false;
+      camera.clearViewOffset();
+      backdrop.visible = xrMode !== 'immersive-ar';
+      $('panel').hidden = true;
+      renderer.xr.getReferenceSpace().addEventListener('reset', function () { placed = false; });
+      announce('Ready', '', 'Look toward the pitcher and press A or X to set the plate');
+    });
+  }).catch(function (err) {
+    $('enter').disabled = false;
+    say('Could not start: ' + err.message);
+  });
+}
+
+/* =========================================================================
+   SIMULATED HEADSET (?emulate=1): Meta's IWER runtime, its on-screen controls
+   and a scanned living room. Loaded only on request.
+   ========================================================================= */
+var device = null;
+function loadScript(src) {
+  return new Promise(function (ok, fail) {
+    var s = document.createElement('script');
+    s.src = src; s.onload = ok; s.onerror = function () { fail(new Error('could not load ' + src)); };
+    document.head.appendChild(s);
+  });
+}
+function setUpEmulator() {
+  var cdn = 'https://cdn.jsdelivr.net/npm/';
+  return loadScript(cdn + 'iwer@2.9.2/build/iwer.min.js')
+    .then(function () { return Promise.all([loadScript(cdn + '@iwer/devui@2.9.2/build/iwer-devui.min.js'), loadScript(cdn + '@iwer/sem@2.9.2/build/iwer-sem.min.js')]); })
+    .then(function () {
+      device = new IWER.XRDevice(IWER.metaQuest3);
+      device.installRuntime({ forceInstall: true });
+      device.installDevUI(IWER_DevUI.DevUI);
+      device.installSEM(IWER_SEM.SyntheticEnvironmentModule);
+      // The room is scenery; the game works without it
+      return Promise.resolve(device.sem.loadDefaultEnvironment('living_room')).catch(function (e) { console.warn('Emulated room unavailable', e); });
+    });
+}
+/* Move the emulated right controller through the scripted swing. Its pose is
+   the pointing ray, so undo the fixed ray-to-grip offset. The on-screen
+   controls own the poses except while controlMode is 'programmatic'. */
+var driving = null;
+function driveEmulatedController() {
+  var c = device.controllers.right, swing = demoSwing(game.clock);
+  if (!swing) {
+    if (driving) {
+      c.position.set.apply(c.position, driving.pos);
+      c.quaternion.set.apply(c.quaternion, driving.quat);
+      device.controlMode = 'manual';
+      driving = null;
+    }
+    return;
+  }
+  var i = grips.findIndex(function (g) { return g.userData.source && g.userData.source.handedness === 'right'; });
+  if (i < 0) return;
+  var ray = rays[i], grip = grips[i];
+  var pose = swing.pose;
+  var d = new THREE.Vector3(pose.d.x, pose.d.y, pose.d.z).transformDirection(field.matrixWorld);
+  var want = new THREE.Matrix4().compose(new THREE.Vector3(pose.p.x, pose.p.y, pose.p.z).applyMatrix4(field.matrixWorld),
+    new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), d), new THREE.Vector3(1, 1, 1));
+  if (!driving) {
+    driving = { gripToRay: grip.matrix.clone().invert().multiply(ray.matrix),
+                pos: [c.position.x, c.position.y, c.position.z], quat: [c.quaternion.x, c.quaternion.y, c.quaternion.z, c.quaternion.w] };
+    device.controlMode = 'programmatic';
+  }
+  want.multiply(driving.gripToRay);
+  var q = new THREE.Quaternion().fromArray(driving.quat).slerp(new THREE.Quaternion().setFromRotationMatrix(want), swing.blend);
+  var at = new THREE.Vector3().fromArray(driving.pos).lerp(new THREE.Vector3().setFromMatrixPosition(want), swing.blend);
+  c.position.set(at.x, at.y, at.z);
+  c.quaternion.set(q.x, q.y, q.z, q.w);
+}
+
+/* =========================================================================
+   START
+   ========================================================================= */
+C.PRESET_ORDER.forEach(function (name) {
+  var b = document.createElement('button'), p = C.PRESETS[name];
+  b.dataset.preset = name;
+  b.innerHTML = p.label + '<small>' + p.speed + ' mph</small>';
+  b.onclick = function () { setPreset(name); };
+  $('speeds').appendChild(b);
+});
+var help = EMULATE ? [['P', 'throw a pitch'], ['S', 'swing the simulated controller']]
+  : [['Trigger', 'throw a pitch (that hand holds the bat)'], ['A or X', 'set the plate beside you'], ['B or Y', 'switch batting sides'], ['Stick', 'change pitch speed'], ['No headset', 'click the field to pitch, click again to swing']];
+help.forEach(function (row) {
+  var dt = document.createElement('dt'), dd = document.createElement('dd');
+  dt.textContent = row[0]; dd.textContent = row[1];
+  $('controls').append(dt, dd);
+});
+
+$('enter').onclick = enterXR;
+$('simulate').onclick = function () { location.search = '?emulate=1'; };
+$('joycon').onclick = function () { wakeAudio(); connectJoycons(); };
+$('view').addEventListener('pointerdown', function () {
+  if (inXR || joy) return;
+  wakeAudio();
+  if (game.pitch) swingDemo(); else startPitch('tracked');
+});
+window.addEventListener('keydown', function (e) {
+  if (!EMULATE || e.repeat || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.code === 'KeyP') { game.batHand = 'right'; startPitch('tracked'); }
+  if (e.code === 'KeyS') swingDemo();
+});
+
+resize();
+setPreset('easy');
+layoutField();
+announce('Ready', '', 'Throw yourself a pitch');
+if (document.fonts) document.fonts.load("800 84px Archivo").then(drawBoard, function () {});
+renderer.setAnimationLoop(frame);
+
+(EMULATE ? setUpEmulator() : Promise.resolve()).catch(function (e) { say('Simulator failed: ' + e.message); })
+  .then(findHeadset).then(function (mode) {
+    xrMode = mode;
+    $('enter').disabled = !mode;
+    $('enter').textContent = !mode ? 'No headset found' : EMULATE ? 'Enter simulated room' : mode === 'immersive-ar' ? 'Step up to the plate' : 'Play in VR';
+    $('simulate').hidden = !!mode || EMULATE;
+  });
+</script>
+</body>
+</html>

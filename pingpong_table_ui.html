@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Table Tennis — Paddle Trainer</title>
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600&family=Oswald:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  html, body { height:100%; margin:0; }
+  body { font-family:'Oswald', sans-serif; background:#0B0D10; color:#EAF2F5; width:100vw; height:100vh; max-width:none; padding:20px 24px; box-sizing:border-box; display:flex; flex-direction:column; }
+  button { cursor:pointer; font-family:'Oswald', sans-serif; text-transform:uppercase; letter-spacing:0.05em; font-size:13px; }
+  h2 { font-family:'Teko', sans-serif; font-weight:600; font-size:32px; letter-spacing:0.02em; text-transform:uppercase; color:#EAF2F5; margin:0 0 0.5rem; flex-shrink:0; }
+
+  .preset-btn { flex:1; padding:10px; background:#1A222B; color:#CFE3EC; border:1px solid #2E3D4A; border-radius:3px; }
+  .preset-btn.active { background:#7A2B1E; border-color:#E8703A; color:#FCE6D8; }
+
+  #status { font-size:12px; color:#6D7580; margin-top:8px; text-align:center; flex-shrink:0; }
+
+  body.fs-mode { padding:0; }
+  body.fs-mode #table-wrap { position:fixed; inset:0; width:100vw; height:100vh; border:none; border-radius:0; z-index:1; margin:0; }
+  body.fs-mode h2 { position:fixed; top:16px; left:20px; z-index:3; font-size:22px; margin:0; background:rgba(8,10,12,0.45); padding:4px 12px; border-radius:4px; }
+  body.fs-mode #controls-row { position:fixed; top:16px; right:20px; z-index:3; margin:0; background:rgba(8,10,12,0.45); padding:6px; border-radius:6px; width:auto; }
+  body.fs-mode #controls-row .preset-btn { padding:6px 10px; font-size:11px; }
+  body.fs-mode #status { position:fixed; top:104px; left:20px; z-index:3; background:rgba(8,10,12,0.45); padding:4px 12px; border-radius:4px; }
+  body.fs-mode #scoreboard { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:3; width:min(90vw,440px); background:rgba(8,10,12,0.8); }
+  body.fs-mode #session-panel { position:fixed; top:62px; left:20px; z-index:3; background:rgba(8,10,12,0.55); padding:4px 12px; border-radius:4px; margin:0; }
+
+  #scoreboard { background:#08090B; border:3px solid #232B33; border-radius:4px; padding:1.1rem 1rem; text-align:center; flex-shrink:0; }
+  #outcome-label { font-family:'Teko', sans-serif; font-size:20px; font-weight:600; letter-spacing:0.1em; margin-bottom:4px; color:#6D7580; text-transform:uppercase; }
+  #speed-readout { font-family:'Teko', sans-serif; font-size:52px; font-weight:600; letter-spacing:0.03em; color:#F2A65A; text-shadow:0 0 12px rgba(242,166,90,0.4); line-height:1; }
+  #detail-label { font-size:11px; color:#5B6672; margin-top:8px; text-transform:uppercase; letter-spacing:0.04em; }
+
+  #table-wrap { position:relative; width:100%; flex:1 1 auto; min-height:200px; margin:0 0 1rem; border:3px solid #232B33; border-radius:4px; overflow:hidden; background:#12161B; }
+  #table-canvas { display:block; width:100%; height:100%; }
+
+  #session-panel { font-size:11px; color:#9AA6B0; margin-top:6px; flex-shrink:0; }
+  #session-panel b { color:#F2A65A; }
+
+  #hud { position:absolute; left:14px; bottom:14px; z-index:4; display:flex; gap:14px; align-items:flex-end; pointer-events:none; }
+  .hud-block { background:rgba(6,8,10,0.65); border:1px solid rgba(242,166,90,0.28); border-radius:5px; padding:7px 9px; }
+  .hud-label { font-size:9.5px; letter-spacing:0.14em; text-transform:uppercase; color:#7E8A96; margin-bottom:5px; }
+  #hud-timing-text { font-size:10px; letter-spacing:0.06em; text-transform:uppercase; color:#9AA6B0; margin-top:4px; text-align:center; }
+  #hud-paddle { position:absolute; right:14px; bottom:14px; z-index:4; background:rgba(6,8,10,0.65); border:1px solid rgba(242,166,90,0.28); border-radius:5px; padding:7px 12px; pointer-events:none; }
+  #hud-paddle-value { font-family:'Teko', sans-serif; font-size:26px; letter-spacing:0.04em; text-transform:uppercase; line-height:1; color:#6D7580; }
+  #hud-paddle-value.topspin { color:#7DC242; }
+  #hud-paddle-value.flat { color:#5FB4E8; }
+  #hud-paddle-value.backspin { color:#E8703A; }
+  #hud-paddle-source { font-size:9px; color:#5B6672; text-transform:uppercase; letter-spacing:0.06em; margin-top:3px; }
+  #cam-preview { position:absolute; right:14px; top:14px; z-index:5; display:none;
+       background:rgba(6,8,10,0.72); border:1px solid rgba(242,166,90,0.3); border-radius:5px; padding:6px; }
+</style>
+</head>
+<body>
+
+<h2>Table Tennis — Paddle Trainer</h2>
+
+<div style="display:flex; gap:8px; margin-bottom:1rem; flex-shrink:0;" id="controls-row">
+  <button class="preset-btn" id="btn-easy">Easy</button>
+  <button class="preset-btn" id="btn-medium">Medium</button>
+  <button class="preset-btn" id="btn-hard">Hard</button>
+  <button class="preset-btn" id="btn-feed" style="flex:0 0 120px;">Feed ball</button>
+  <button class="preset-btn" id="btn-sound" style="flex:0 0 130px;">Enable sound</button>
+  <button class="preset-btn" id="btn-auto" style="flex:0 0 130px;">Auto-feed: off</button>
+  <button class="preset-btn" id="btn-hand" style="flex:0 0 120px;">Plays: right</button>
+  <button class="preset-btn" id="btn-recenter" style="flex:0 0 130px;">Recenter paddle</button>
+  <button class="preset-btn" id="btn-rally" style="flex:0 0 130px;">Mode: machine</button>
+  <button class="preset-btn" id="btn-camera" style="flex:0 0 140px;">Enable camera</button>
+  <button class="preset-btn" id="btn-fullscreen" style="flex:0 0 110px;">Fullscreen</button>
+</div>
+
+<video id="pose-video" playsinline style="display:none;"></video>
+
+<div id="table-wrap">
+  <canvas id="table-canvas"></canvas>
+  <div id="hud">
+    <div class="hud-block">
+      <div class="hud-label">Feed location</div>
+      <canvas id="hud-table" width="100" height="130"></canvas>
+    </div>
+    <div class="hud-block">
+      <div class="hud-label">Swing timing</div>
+      <canvas id="hud-timing" width="210" height="52"></canvas>
+      <div id="hud-timing-text">—</div>
+    </div>
+  </div>
+  <div id="hud-paddle">
+    <div class="hud-label">Paddle</div>
+    <div id="hud-paddle-value">—</div>
+    <div id="hud-paddle-source">—</div>
+  </div>
+  <div id="cam-preview">
+    <div class="hud-label" style="margin-bottom:4px;">Camera</div>
+    <canvas id="cam-canvas" width="220" height="165" style="display:block; border-radius:3px;"></canvas>
+  </div>
+</div>
+
+<div id="scoreboard">
+  <div id="outcome-label">Ready</div>
+  <div id="speed-readout">— mph</div>
+  <div id="detail-label">ball machine mode</div>
+</div>
+
+<div id="session-panel">Best shot: <b id="session-best">---</b> &nbsp;|&nbsp; Winners: <b id="session-winners">0</b> &nbsp;|&nbsp; Rally: <b id="session-rally">0</b> &nbsp;|&nbsp; Score: <b id="session-score">0 – 0</b> &nbsp;|&nbsp; Peak accel: <b id="session-accel">---</b></div>
+
+<div id="status">Connecting to ws://localhost:8765 ...</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
+
+<script>
+/* =========================================================================
+   DIFFICULTY — feed speed (mph), contact window (ms), feed topspin (rpm)
+   ========================================================================= */
+var PRESETS = {
+  easy:   { speed:16, window:320, spinRpm:800,  interval:2600 },
+  medium: { speed:24, window:220, spinRpm:1500, interval:2100 },
+  hard:   { speed:34, window:140, spinRpm:2400, interval:1700 }
+};
+
+/* =========================================================================
+   TABLE SCALE — real feet, ITTF dimensions (9ft x 5ft, net 6in over table,
+   6in overhang each side). y=0 is the playing surface, matching how the
+   tennis sim used y=0 as court level.
+   ========================================================================= */
+var TABLE_LEN_HALF = 4.5;     // net to table edge
+var TABLE_WIDTH_HALF = 2.5;   // half of 5ft width
+var TABLE_HEIGHT_FT = 2.5;    // playing surface height off the floor (world only)
+var NET_H = 0.5;              // 6in net height above the table
+var NET_HALF_W = 3.0;         // posts sit 6in outside the table edge
+var BALL_RADIUS_FT = 0.0656;  // 40mm ball
+
+var PLAYER_Z = 6.0;           // contact point, standing back from the table edge
+var CONTACT_HEIGHT_FT = 1.2;  // paddle contact height above table surface
+var REACH_FT = 3.2;           // lateral reach from body center
+var PLAYER_SLIDE_SPEED = 18;  // ft/sec lateral auto-positioning
+
+/* Feed target zones on the player's half — 3 lateral x 2 depth */
+var ZONES = [
+  {id:'bw', col:0, row:0, name:'wide backhand short', payoutMult:1.0},
+  {id:'cw', col:1, row:0, name:'center short',        payoutMult:0.9},
+  {id:'fw', col:2, row:0, name:'wide forehand short', payoutMult:1.0},
+  {id:'bd', col:0, row:1, name:'backhand deep',        payoutMult:1.25},
+  {id:'cd', col:1, row:1, name:'center deep',          payoutMult:1.05},
+  {id:'fd', col:2, row:1, name:'forehand deep',        payoutMult:1.25}
+];
+
+function zoneTargetPoint(zone){
+  var cellW = (TABLE_WIDTH_HALF * 2) / 3;
+  var cx = -TABLE_WIDTH_HALF + cellW * (zone.col + 0.5);
+  var x = cx + (Math.random() - 0.5) * cellW * 0.6;
+  var z = zone.row === 0
+    ? 1.0 + Math.random() * 1.4     // bounces close to net
+    : 3.0 + Math.random() * 1.3;    // bounces deep, near the edge
+  return { x:x, y:0, z:z };
+}
+
+/* =========================================================================
+   OPPONENT — rally mode. Difficulty is movement speed, reach and aim error
+   rather than feed speed, so placement into the open corner wins points.
+   ========================================================================= */
+var OPPONENTS = {
+  easy:   { speed:12, reach:3.4, aimError:1.2, power:0.5,  aggression:0.35, netClearance:0.5 },
+  medium: { speed:16, reach:3.8, aimError:0.7, power:0.7,  aggression:0.6,  netClearance:0.35 },
+  hard:   { speed:21, reach:4.4, aimError:0.35, power:0.9, aggression:0.85, netClearance:0.22 }
+};
+
+var rally = {
+  active: false,
+  opponentX: 0,
+  opponentTargetX: 0,
+  playerPoints: 0,
+  opponentPoints: 0,
+  shotsThisPoint: 0
+};
+
+var state = {
+  feeding:false, ballLive:false, feedStartLocal:0,
+  currentZone:ZONES[4], preset:'medium',
+  feedPlan:null, feedTarget:null,
+  idealContactMs:0, autoFeed:false, handedness:'right',
+  playerX:0, targetPlayerX:0,
+  returnFlight:null, returnStartLocal:0,
+  feedBounceIdx:0, returnBounceIdx:0, returnNetPlayed:false,
+  rallyCount:0
+};
+
+var outcomeLabel = document.getElementById('outcome-label');
+var speedReadout = document.getElementById('speed-readout');
+var detailLabel = document.getElementById('detail-label');
+var statusEl = document.getElementById('status');
+var sessionBestEl = document.getElementById('session-best');
+var sessionWinnersEl = document.getElementById('session-winners');
+var sessionRallyEl = document.getElementById('session-rally');
+var sessionAccelEl = document.getElementById('session-accel');
+var paddleValueEl = document.getElementById('hud-paddle-value');
+var paddleSourceEl = document.getElementById('hud-paddle-source');
+var btns = { easy:document.getElementById('btn-easy'), medium:document.getElementById('btn-medium'), hard:document.getElementById('btn-hard') };
+
+var sessionBestMph = 0;
+var sessionWinners = 0;
+
+/* =========================================================================
+   PROJECTILE PHYSICS — table tennis ball: light, draggy, wildly spin-
+   sensitive. Same structure as the tennis sim (drag + Magnus, spin-aware
+   bounce, then roll), retuned for a 2.7g ball and a hard flat surface.
+   ========================================================================= */
+var GRAVITY = 9.81;
+var AIR_DENSITY = 1.225;
+var BALL_MASS_KG = 0.0027;
+var BALL_RADIUS_M = 0.02;
+var BALL_AREA = Math.PI * BALL_RADIUS_M * BALL_RADIUS_M;
+var DRAG_CD = 0.47;
+var COR_TABLE = 0.86;        // hard, bouncy surface
+var FRICTION_TABLE = 0.82;   // low scrub — smooth surface, little grip loss
+var SPIN_DECAY_PER_SEC = 0.75;
+var DT = 0.004;
+
+var M_PER_FT = 0.3048;
+var FT_PER_M = 3.28084;
+
+/* Simulate a ball from a start point with a velocity vector (mph) plus spin.
+   Returns { pts:[{x,y,z,t}], landing:{x,z}, netted:bool, flightSec,
+   bounceEvents:[...] } in FEET. */
+function simulateBall(startFt, dirVec, speedMph, spinRpm){
+  var v0 = speedMph * 0.44704;
+  var len = Math.sqrt(dirVec.x*dirVec.x + dirVec.y*dirVec.y + dirVec.z*dirVec.z) || 1;
+  var vx = (dirVec.x/len) * v0, vy = (dirVec.y/len) * v0, vz = (dirVec.z/len) * v0;
+
+  var x = startFt.x * M_PER_FT, y = startFt.y * M_PER_FT, z = startFt.z * M_PER_FT;
+  var pts = [], t = 0;
+  var netted = false, landing = null, crossedNet = false;
+  var bounces = 0, bounceEvents = [];
+  var done = false;
+
+  // Spin: rad/s. Positive spinRpm = TOPSPIN (Magnus presses the ball down),
+  // negative = backspin (Magnus lifts and floats it).
+  var omega = (spinRpm || 0) * 2 * Math.PI / 60;
+
+  for (var step = 0; step < 1200 && !done; step++){
+    var speed = Math.sqrt(vx*vx + vy*vy + vz*vz);
+    if (speed < 0.05) break;
+
+    var dragMag = 0.5 * AIR_DENSITY * DRAG_CD * BALL_AREA * speed * speed / BALL_MASS_KG;
+    var ax = -dragMag * (vx/speed), ay = -dragMag * (vy/speed), az = -dragMag * (vz/speed);
+
+    // Magnus axis is recomputed EVERY step from the CURRENT velocity, not
+    // fixed at launch. A 2.7g ball feels ~21x more Magnus accel than a tennis
+    // ball for the same force, so a stale axis doesn't just skew the flight —
+    // once the ball's direction changes after a bounce the force flips upward
+    // and the ball accelerates into orbit. Deriving it live keeps topspin
+    // pressing down no matter which way the ball is travelling.
+    var up = { x:0, y:1, z:0 };
+    var cx = up.y*vz - up.z*vy;
+    var cy = up.z*vx - up.x*vz;
+    var cz = up.x*vy - up.y*vx;
+    var cl = Math.sqrt(cx*cx + cy*cy + cz*cz) || 1;
+    var axx = cx/cl, axy = cy/cl, axz = cz/cl;
+
+    var S = 0.5 * AIR_DENSITY * BALL_AREA * BALL_RADIUS_M * 0.35;
+    var wx = axx * omega, wy = axy * omega, wz = axz * omega;
+    ax += S * (wy*vz - wz*vy) / BALL_MASS_KG;
+    ay += S * (wz*vx - wx*vz) / BALL_MASS_KG;
+    az += S * (wx*vy - wy*vx) / BALL_MASS_KG;
+
+    ay -= GRAVITY;
+
+    vx += ax * DT; vy += ay * DT; vz += az * DT;
+    omega *= (1 - SPIN_DECAY_PER_SEC * DT);   // air bleeds spin off in flight
+
+    x += vx * DT; y += vy * DT; z += vz * DT;
+    t += DT;
+
+    var xFt = x * FT_PER_M, yFt = y * FT_PER_M, zFt = z * FT_PER_M;
+
+    // Net collision: plane at z=0, flat height across the small table width.
+    if (!crossedNet && pts.length > 0){
+      var prevZ = pts[pts.length-1].z;
+      if ((prevZ > 0 && zFt <= 0) || (prevZ < 0 && zFt >= 0)){
+        if (yFt < NET_H && Math.abs(xFt) < NET_HALF_W){
+          netted = true;
+          pts.push({x:xFt, y:yFt, z:0, t:t});
+          break;
+        }
+        crossedNet = true;
+      }
+    }
+
+    // Table bounce
+    if (yFt <= BALL_RADIUS_FT && vy < 0){
+      var onTable = Math.abs(xFt) < TABLE_WIDTH_HALF && Math.abs(zFt) < TABLE_LEN_HALF;
+      if (onTable){
+        bounces++;
+        bounceEvents.push({x:xFt, z:zFt, t:t, side: zFt > 0 ? 'player' : 'machine'});
+        if (!landing) landing = {x:xFt, z:zFt};
+        vy = -vy * COR_TABLE;
+        vx *= FRICTION_TABLE; vz *= FRICTION_TABLE;
+        omega *= 0.6;   // hard surface scrubs spin
+        yFt = BALL_RADIUS_FT; y = yFt * M_PER_FT;
+        if (bounces >= 2) done = true;   // the point is over on the second bounce
+      }
+    }
+
+    // Fell past the table edge — nothing left to simulate.
+    if (yFt < -2.0) done = true;
+
+    pts.push({x:xFt, y:yFt, z:zFt, t:t});
+  }
+
+  return {
+    pts: pts, landing: landing, netted: netted,
+    flightSec: t, bounceEvents: bounceEvents
+  };
+}
+
+/* Solve for the launch angle that actually lands the ball on the target,
+   rather than guessing one from distance. Over a 9ft table the window
+   between "into the net" and "off the end" is only a couple of degrees
+   wide, and it shifts with speed and spin — a fixed formula can't hit it,
+   so we search. Falls back to the flattest non-netted shot if nothing
+   lands, which keeps a ball in play instead of returning null. */
+function planShot(target, speedMph, spinRpm, start){
+  var dx = target.x - start.x, dz = target.z - start.z;
+  var horizDist = Math.sqrt(dx*dx + dz*dz) || 1;
+
+  // Angle alone can't fine-tune placement on fast feeds — above ~30mph the
+  // trajectory is flat enough that a half-degree step moves the bounce over a
+  // foot. Searching a small speed band alongside it recovers the precision
+  // without meaningfully changing the difficulty the speed represents.
+  var SPEED_MULTS = [1.0, 0.94, 1.06, 0.88, 1.12];
+  var best = null, bestErr = Infinity, fallback = null;
+  for (var si = 0; si < SPEED_MULTS.length; si++){
+    var sp = speedMph * SPEED_MULTS[si];
+    for (var ang = -4; ang <= 34; ang += 0.5){
+      var r = ang * Math.PI / 180;
+      var dir = { x: dx/horizDist * Math.cos(r), y: Math.sin(r), z: dz/horizDist * Math.cos(r) };
+      var f = simulateBall(start, dir, sp, spinRpm);
+      if (f.netted) continue;
+      if (!fallback) fallback = f;
+      if (!f.landing) continue;
+      var err = Math.abs(f.landing.z - target.z) + Math.abs(f.landing.x - target.x);
+      if (err < bestErr){ bestErr = err; best = f; }
+    }
+    if (bestErr < 0.25) break;   // close enough, stop searching
+  }
+  if (best) return best;
+  if (fallback) return fallback;
+  // Everything netted — return the steepest attempt so the caller still gets
+  // a real flight object with netted=true to score against.
+  var rr = 34 * Math.PI / 180;
+  return simulateBall(start, { x:dx/horizDist*Math.cos(rr), y:Math.sin(rr), z:dz/horizDist*Math.cos(rr) }, speedMph, spinRpm);
+}
+
+function planFeed(target, speedMph, spinRpm){
+  var start = { x:0, y:1.3, z:-TABLE_LEN_HALF - 1.5 };
+  return planShot(target, speedMph, spinRpm, start);
+}
+
+function ballPositionAt(flight, tSec){
+  var pts = flight.pts;
+  if (!pts.length) return {x:0,y:0,z:0};
+  if (tSec <= pts[0].t) return pts[0];
+  if (tSec >= pts[pts.length-1].t) return pts[pts.length-1];
+  for (var i=1;i<pts.length;i++){
+    if (pts[i].t >= tSec){
+      var a = pts[i-1], b = pts[i];
+      var f = (tSec - a.t) / Math.max(0.0001, b.t - a.t);
+      return { x: a.x+(b.x-a.x)*f, y: a.y+(b.y-a.y)*f, z: a.z+(b.z-a.z)*f };
+    }
+  }
+  return pts[pts.length-1];
+}
+
+function findContactMoment(flight){
+  // Ideal contact = the moment the ball is nearest PLAYER_Z at paddle height,
+  // after its bounce on the player's side (or straight off the bounce for a
+  // half-volley-style pickup — table tennis is played close to the bounce).
+  var pts = flight.pts;
+  var best = null, bestDist = Infinity;
+  for (var i=0;i<pts.length;i++){
+    var p = pts[i];
+    if (p.z < 0.3) continue;
+    var d = Math.abs(p.z - PLAYER_Z) + Math.abs(p.y - CONTACT_HEIGHT_FT)*0.6;
+    if (d < bestDist){ bestDist = d; best = p; }
+  }
+  return best;
+}
+
+/* =========================================================================
+   THREE.JS SCENE — indoor club/rec-room vibe: wood floor, dark walls,
+   overhead fixture lights over the table, PBR table + net. No post-
+   processing pipeline — shadows + tone mapping carry the look at a
+   fraction of the render cost.
+   ========================================================================= */
+var canvas = document.getElementById('table-canvas');
+var renderer = new THREE.WebGLRenderer({ canvas:canvas, antialias:true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0A0C0F);
+scene.fog = new THREE.Fog(0x0A0C0F, 14, 40);
+
+var camera = new THREE.PerspectiveCamera(62, 1, 0.1, 200);
+var BASE_FOV = 62;
+
+function ftToM(v){ return v * M_PER_FT; }
+
+function resizeRenderer(){
+  var w = canvas.clientWidth, h = canvas.clientHeight;
+  if (w < 10 || h < 10) return;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+/* --- Room: floor, walls, ceiling --- */
+function makeWoodTexture(){
+  var c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  var g = c.getContext('2d');
+  g.fillStyle = '#7A5230'; g.fillRect(0,0,512,512);
+  for (var i=0;i<40;i++){
+    var y = i*13;
+    g.fillStyle = (i%2===0) ? 'rgba(90,60,34,0.5)' : 'rgba(130,90,52,0.4)';
+    g.fillRect(0,y,512,13);
+  }
+  for (var i=0;i<800;i++){
+    g.fillStyle = 'rgba(0,0,0,' + (Math.random()*0.06) + ')';
+    g.fillRect(Math.random()*512, Math.random()*512, Math.random()*40+4, 1);
+  }
+  var tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6,6);
+  return tex;
+}
+
+var room = new THREE.Group();
+
+var floorMat = new THREE.MeshStandardMaterial({ map: makeWoodTexture(), roughness:0.55, metalness:0.05 });
+var floor = new THREE.Mesh(new THREE.PlaneGeometry(40,40), floorMat);
+floor.rotation.x = -Math.PI/2;
+floor.receiveShadow = true;
+room.add(floor);
+
+var wallMat = new THREE.MeshStandardMaterial({ color:0x1B2028, roughness:0.85, metalness:0.02 });
+var ceilMat = new THREE.MeshStandardMaterial({ color:0x14171C, roughness:0.9 });
+var CEIL_H = 14;
+
+var wallBack = new THREE.Mesh(new THREE.PlaneGeometry(40, CEIL_H), wallMat);
+wallBack.position.set(0, CEIL_H/2, -20);
+room.add(wallBack);
+var wallFront = wallBack.clone(); wallFront.position.z = 20; wallFront.rotation.y = Math.PI; room.add(wallFront);
+var wallLeft = new THREE.Mesh(new THREE.PlaneGeometry(40, CEIL_H), wallMat);
+wallLeft.position.set(-20, CEIL_H/2, 0); wallLeft.rotation.y = Math.PI/2; room.add(wallLeft);
+var wallRight = wallLeft.clone(); wallRight.position.x = 20; wallRight.rotation.y = -Math.PI/2; room.add(wallRight);
+
+var ceiling = new THREE.Mesh(new THREE.PlaneGeometry(40,40), ceilMat);
+ceiling.rotation.x = Math.PI/2; ceiling.position.y = CEIL_H;
+room.add(ceiling);
+
+scene.add(room);
+
+/* --- Overhead light fixtures: emissive panel + spotlight per fixture --- */
+function addFixture(x, z){
+  var panelMat = new THREE.MeshStandardMaterial({ color:0xFFF6E0, emissive:0xFFF3D6, emissiveIntensity:2.2, roughness:0.4 });
+  var panel = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.6), panelMat);
+  panel.position.set(x, CEIL_H - 0.2, z);
+  scene.add(panel);
+
+  var spot = new THREE.SpotLight(0xFFF2DA, 3.2, 16, Math.PI/5, 0.5, 1.2);
+  spot.position.set(x, CEIL_H - 0.3, z);
+  spot.target.position.set(x*0.4, ftToM(TABLE_HEIGHT_FT), z*0.4);
+  spot.castShadow = true;
+  spot.shadow.mapSize.set(1024,1024);
+  spot.shadow.bias = -0.0015;
+  scene.add(spot); scene.add(spot.target);
+}
+addFixture(-2.4, -1.8);
+addFixture(2.4, -1.8);
+addFixture(-2.4, 1.8);
+addFixture(2.4, 1.8);
+addFixture(0, -3.6);
+addFixture(0, 3.6);
+
+var hemi = new THREE.HemisphereLight(0x4A5568, 0x0A0C0F, 0.35);
+scene.add(hemi);
+var fill = new THREE.AmbientLight(0x334455, 0.25);
+scene.add(fill);
+
+/* --- Table --- */
+var tableGroup = new THREE.Group();
+var tableTopMat = new THREE.MeshStandardMaterial({ color:0x0F4C81, roughness:0.35, metalness:0.08 });
+var tableTop = new THREE.Mesh(new THREE.BoxGeometry(ftToM(TABLE_WIDTH_HALF*2), ftToM(0.08), ftToM(TABLE_LEN_HALF*2)), tableTopMat);
+tableTop.position.y = ftToM(TABLE_HEIGHT_FT);
+tableTop.castShadow = true; tableTop.receiveShadow = true;
+tableGroup.add(tableTop);
+
+var lineMat = new THREE.MeshStandardMaterial({ color:0xFFFFFF, roughness:0.4, emissive:0x222222 });
+function addLine(x, z, w, l){
+  var m = new THREE.Mesh(new THREE.BoxGeometry(ftToM(w), 0.004, ftToM(l)), lineMat);
+  m.position.set(ftToM(x), ftToM(TABLE_HEIGHT_FT)+0.021, ftToM(z));
+  tableGroup.add(m);
+}
+addLine(0, TABLE_LEN_HALF-0.05, TABLE_WIDTH_HALF*2, 0.1);
+addLine(0, -TABLE_LEN_HALF+0.05, TABLE_WIDTH_HALF*2, 0.1);
+addLine(TABLE_WIDTH_HALF-0.03, 0, 0.06, TABLE_LEN_HALF*2);
+addLine(-TABLE_WIDTH_HALF+0.03, 0, 0.06, TABLE_LEN_HALF*2);
+addLine(0, 0, 0.04, TABLE_LEN_HALF*2); // center service line
+
+/* Apron: a shallow skirt just under the surface, not a full panel. */
+var apronMat = new THREE.MeshStandardMaterial({ color:0x0A1620, roughness:0.7 });
+var APRON_H = 0.25;
+var apron = new THREE.Mesh(new THREE.BoxGeometry(ftToM(TABLE_WIDTH_HALF*2+0.1), ftToM(APRON_H), ftToM(0.08)), apronMat);
+apron.position.set(0, ftToM(TABLE_HEIGHT_FT - APRON_H/2 - 0.04), ftToM(TABLE_LEN_HALF));
+apron.castShadow = true; tableGroup.add(apron);
+var apron2 = apron.clone(); apron2.position.z = ftToM(-TABLE_LEN_HALF); tableGroup.add(apron2);
+
+/* Legs run floor -> underside of the surface. The earlier version used a
+   height of TABLE_HEIGHT_FT-1 centred at half that, so they stopped a full
+   foot short of the table and it appeared to float. */
+var LEG_H = TABLE_HEIGHT_FT - 0.08;
+[[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(sgn){
+  var leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, ftToM(LEG_H), 0.06), apronMat);
+  leg.position.set(sgn[0]*ftToM(TABLE_WIDTH_HALF-0.2), ftToM(LEG_H/2), sgn[1]*ftToM(TABLE_LEN_HALF-0.4));
+  leg.castShadow = true; tableGroup.add(leg);
+});
+
+scene.add(tableGroup);
+
+/* --- Net --- */
+var netGroup = new THREE.Group();
+var netMat = new THREE.MeshStandardMaterial({ color:0x1A1A1A, transparent:true, opacity:0.82, side:THREE.DoubleSide, roughness:0.9 });
+var netMesh = new THREE.Mesh(new THREE.PlaneGeometry(ftToM(NET_HALF_W*2), ftToM(NET_H)), netMat);
+netMesh.position.set(0, ftToM(TABLE_HEIGHT_FT + NET_H/2), 0);
+netMesh.castShadow = true;
+netGroup.add(netMesh);
+var postMat = new THREE.MeshStandardMaterial({ color:0x333333, metalness:0.6, roughness:0.4 });
+[-1,1].forEach(function(s){
+  var post = new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.015,ftToM(NET_H+0.15),8), postMat);
+  post.position.set(s*ftToM(NET_HALF_W), ftToM(TABLE_HEIGHT_FT + NET_H/2), 0);
+  netGroup.add(post);
+});
+scene.add(netGroup);
+
+/* --- Ball --- */
+var ballMat = new THREE.MeshStandardMaterial({ color:0xFF6A1A, roughness:0.4, emissive:0x331100, emissiveIntensity:0.15 });
+var ball = new THREE.Mesh(new THREE.SphereGeometry(ftToM(BALL_RADIUS_FT), 16, 16), ballMat);
+ball.castShadow = true;
+ball.visible = false;
+scene.add(ball);
+
+var trailPoints = [];
+var TRAIL_MAX = 18;
+var trailGeo = new THREE.BufferGeometry();
+var trailMat = new THREE.LineBasicMaterial({ color:0xFFAA55, transparent:true, opacity:0.55 });
+var trailLine = new THREE.Line(trailGeo, trailMat);
+scene.add(trailLine);
+function pushTrail(pos){
+  trailPoints.push(new THREE.Vector3(pos.x, pos.y, pos.z));
+  if (trailPoints.length > TRAIL_MAX) trailPoints.shift();
+  trailGeo.setFromPoints(trailPoints);
+}
+function clearTrail(){ trailPoints = []; trailGeo.setFromPoints([]); }
+
+/* --- Ball machine (machine mode). Sits on a stand at table height. --- */
+var machine = new THREE.Group();
+var machBodyMat = new THREE.MeshStandardMaterial({ color:0x2A3038, roughness:0.5, metalness:0.3 });
+var machStand = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.09,0.85,10), machBodyMat);
+machStand.position.set(0, 0.42, ftToM(-TABLE_LEN_HALF - 1.5));
+machStand.castShadow = true;
+machine.add(machStand);
+var machBody = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.4,0.3), machBodyMat);
+machBody.position.set(0, 1.05, ftToM(-TABLE_LEN_HALF - 1.5));
+machBody.castShadow = true;
+machine.add(machBody);
+var machHead = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.2,12), machBodyMat);
+machHead.rotation.x = Math.PI/2 * 0.75;
+machHead.position.set(0, 1.24, ftToM(-TABLE_LEN_HALF - 1.38));
+machHead.castShadow = true;
+machine.add(machHead);
+scene.add(machine);
+
+/* --- Opponent (rally mode): simple low-poly figure with a paddle arm --- */
+/* --- Opponent (rally mode): low-poly figure, sized off the FLOOR ---
+   These y values are raw metres from the floor, matching a ~1.75m person.
+   Adding them to ftToM(TABLE_HEIGHT_FT) as before put the head at 7.2ft. */
+var opponentGroup = new THREE.Group();
+var oppMat = new THREE.MeshStandardMaterial({ color:0x3A4552, roughness:0.6 });
+var oppTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.24,0.65,10), oppMat);
+oppTorso.position.y = 1.15;
+oppTorso.castShadow = true;
+opponentGroup.add(oppTorso);
+var oppLegs = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.14,0.85,10), oppMat);
+oppLegs.position.y = 0.42;
+oppLegs.castShadow = true;
+opponentGroup.add(oppLegs);
+var oppHead = new THREE.Mesh(new THREE.SphereGeometry(0.12,10,10), oppMat);
+oppHead.position.y = 1.60;
+oppHead.castShadow = true;
+opponentGroup.add(oppHead);
+var oppArm = new THREE.Group();
+var oppArmMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.04,0.45,8), oppMat);
+oppArmMesh.position.set(0,-0.22,0);
+oppArm.add(oppArmMesh);
+var oppPaddle = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,0.015,16), new THREE.MeshStandardMaterial({color:0xC0342B, roughness:0.4}));
+oppPaddle.rotation.x = Math.PI/2;
+oppPaddle.position.set(0,-0.45,0.04);
+oppArm.add(oppPaddle);
+oppArm.position.set(0.24, 1.32, -0.08);
+opponentGroup.add(oppArm);
+opponentGroup.position.z = ftToM(-TABLE_LEN_HALF - 1.2);
+opponentGroup.visible = false;
+scene.add(opponentGroup);
+
+/* --- Camera: standing behind the table, looking DOWN at it ---
+   EYE_HEIGHT_M is in raw metres on purpose. The previous version wrote
+   ftToM(TABLE_HEIGHT_FT) + 1.6, which added 1.6 *metres* to a value already
+   converted from feet — putting the eye at 2.36m (7.75ft) and giving the
+   floating, looking-down-from-above feel. A ~5'10" player's eye sits at
+   about 1.62m; the table surface is 0.762m, so the natural sightline is
+   roughly 21 degrees down. */
+var EYE_HEIGHT_M = 1.62;
+var CAM_Z_FT = PLAYER_Z + 2.0;   // ~3.5ft behind the near table edge
+
+camera.position.set(0, EYE_HEIGHT_M, ftToM(CAM_Z_FT));
+camera.lookAt(0, ftToM(TABLE_HEIGHT_FT), 0);
+
+var shakeAmount = 0;
+var fovKick = 0;
+function addShake(amount){
+  shakeAmount = Math.min(1.0, shakeAmount + amount);
+  fovKick = Math.min(4, fovKick + amount*3);
+}
+
+/* =========================================================================
+   HUD canvases
+   ========================================================================= */
+var hudTableCanvas = document.getElementById('hud-table');
+var hudTableCtx = hudTableCanvas.getContext('2d');
+function drawHudTable(target, landing){
+  var ctx = hudTableCtx, w = hudTableCanvas.width, h = hudTableCanvas.height;
+  ctx.clearRect(0,0,w,h);
+  ctx.fillStyle = '#123A5C'; ctx.fillRect(10,10,w-20,h-20);
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1;
+  ctx.strokeRect(10,10,w-20,h-20);
+  ctx.beginPath(); ctx.moveTo(10,h/2); ctx.lineTo(w-10,h/2); ctx.stroke();
+  function toXY(pt){
+    var px = w/2 + (pt.x / TABLE_WIDTH_HALF) * (w/2 - 12);
+    var pz = h/2 - (pt.z / TABLE_LEN_HALF) * (h/2 - 12);
+    return [px,pz];
+  }
+  if (target){
+    var p = toXY(target);
+    ctx.strokeStyle = '#F2A65A'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(p[0],p[1],7,0,Math.PI*2); ctx.stroke();
+  }
+  if (landing){
+    var p2 = toXY(landing);
+    ctx.fillStyle = '#7DC242';
+    ctx.beginPath(); ctx.arc(p2[0],p2[1],4,0,Math.PI*2); ctx.fill();
+  }
+}
+
+var hudTimingCanvas = document.getElementById('hud-timing');
+var hudTimingCtx = hudTimingCanvas.getContext('2d');
+var hudTimingTextEl = document.getElementById('hud-timing-text');
+function drawHudTiming(errMs, windowMs){
+  var ctx = hudTimingCtx, w = hudTimingCanvas.width, h = hudTimingCanvas.height;
+  ctx.clearRect(0,0,w,h);
+  var mid = w/2;
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.beginPath(); ctx.moveTo(mid,4); ctx.lineTo(mid,h-4); ctx.stroke();
+  var winPx = Math.min(w/2-4, (windowMs/2) * (w/2/300));
+  ctx.fillStyle = 'rgba(125,194,66,0.18)';
+  ctx.fillRect(mid-winPx, 4, winPx*2, h-8);
+  if (errMs !== null){
+    var px = mid + Math.max(-w/2+6, Math.min(w/2-6, errMs * (w/2/300)));
+    var early = errMs < 0;
+    ctx.fillStyle = Math.abs(errMs) <= windowMs/2 ? '#C6F04A' : (early ? '#5FB4E8' : '#E8703A');
+    ctx.beginPath(); ctx.arc(px, h/2, 5, 0, Math.PI*2); ctx.fill();
+    hudTimingTextEl.textContent = Math.abs(errMs) <= windowMs/2 ? 'on time' : (early ? Math.abs(Math.round(errMs))+'ms early' : Math.round(errMs)+'ms late');
+  } else {
+    hudTimingTextEl.textContent = '—';
+  }
+}
+
+/* =========================================================================
+   AUDIO — light paddle "pock", table bounce click, net cord buzz
+   ========================================================================= */
+var audioCtx = null, soundEnabled = false;
+var soundBtn = document.getElementById('btn-sound');
+soundBtn.onclick = function(){
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  soundEnabled = !soundEnabled;
+  soundBtn.textContent = soundEnabled ? 'Sound: on' : 'Enable sound';
+  soundBtn.classList.toggle('active', soundEnabled);
+};
+
+function noiseBuffer(durationSec){
+  var n = Math.floor(audioCtx.sampleRate * durationSec);
+  var buf = audioCtx.createBuffer(1, n, audioCtx.sampleRate);
+  var d = buf.getChannelData(0);
+  for (var i=0;i<n;i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/n, 1.5);
+  return buf;
+}
+
+function playPaddleContact(power, cleanliness){
+  if (!soundEnabled || !audioCtx) return;
+  var t = audioCtx.currentTime;
+  var osc = audioCtx.createOscillator();
+  var gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(1400 + power*500, t);
+  osc.frequency.exponentialRampToValueAtTime(500, t+0.05);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.25 + power*0.25, t+0.006);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t+0.08 + (1-cleanliness)*0.05);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t+0.15);
+
+  var src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer(0.03);
+  var ng = audioCtx.createGain();
+  ng.gain.value = 0.08 + power*0.1;
+  src.connect(ng); ng.connect(audioCtx.destination);
+  src.start(t);
+}
+
+function playBounce(strength){
+  if (!soundEnabled || !audioCtx) return;
+  var t = audioCtx.currentTime;
+  var osc = audioCtx.createOscillator();
+  var gain = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(2200, t);
+  osc.frequency.exponentialRampToValueAtTime(900, t+0.03);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.12 + strength*0.15, t+0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t+0.05);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t+0.06);
+}
+
+function playFeed(){
+  if (!soundEnabled || !audioCtx) return;
+  var t = audioCtx.currentTime;
+  var osc = audioCtx.createOscillator();
+  var gain = audioCtx.createGain();
+  osc.type = 'sine'; osc.frequency.setValueAtTime(900, t);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.15, t+0.01);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t+0.08);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(t); osc.stop(t+0.1);
+}
+
+function playNetCord(){
+  if (!soundEnabled || !audioCtx) return;
+  var t = audioCtx.currentTime;
+  var src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer(0.12);
+  var filt = audioCtx.createBiquadFilter();
+  filt.type = 'bandpass'; filt.frequency.value = 700; filt.Q.value = 4;
+  var g = audioCtx.createGain(); g.gain.value = 0.2;
+  src.connect(filt); filt.connect(g); g.connect(audioCtx.destination);
+  src.start(t);
+}
+
+function playWhiff(power){
+  if (!soundEnabled || !audioCtx) return;
+  var t = audioCtx.currentTime;
+  var src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer(0.15);
+  var filt = audioCtx.createBiquadFilter();
+  filt.type = 'highpass'; filt.frequency.value = 2000;
+  var g = audioCtx.createGain(); g.gain.value = 0.06 + power*0.08;
+  src.connect(filt); filt.connect(g); g.connect(audioCtx.destination);
+  src.start(t);
+}
+
+/* =========================================================================
+   POSE TRACKING — camera layer, ported from the tennis rig. Its one job is
+   settling forehand vs backhand, which a single IMU can't reliably do —
+   IMU still owns timing, power, and (for pingpong) spin-from-paddle-angle.
+
+   Sampling is anchored to IMU swing onset, reaching BACK into the
+   preparation window before the forward swing starts, since that's where
+   forehand/backhand separate most cleanly — sampling at/after contact
+   catches the follow-through, which crosses the body and reads backwards.
+   No overhead/serve detection here — pingpong has no serve-toss motion
+   worth tracking, so it's a straight two-way forehand/backhand vote.
+   ========================================================================= */
+var LM = { L_SHOULDER:11, R_SHOULDER:12, L_WRIST:15, R_WRIST:16, L_HIP:23, R_HIP:24 };
+
+var PREP_WINDOW_START = 350;   // ms before IMU onset to start sampling
+var PREP_WINDOW_END = 60;      // ms before onset to stop sampling
+
+var POSE_BUFFER_MS = 2500;
+var poseBuffer = [];
+var poseReady = false;
+var poseCamera = null;
+var poseSolution = null;
+
+function pushPose(entry){
+  poseBuffer.push(entry);
+  var cutoff = entry.t - POSE_BUFFER_MS;
+  while (poseBuffer.length && poseBuffer[0].t < cutoff) poseBuffer.shift();
+}
+
+function poseStrokeSide(lm){
+  var domWrist = state.handedness === 'right' ? lm[LM.R_WRIST] : lm[LM.L_WRIST];
+  var lHip = lm[LM.L_HIP], rHip = lm[LM.R_HIP];
+  var lSh = lm[LM.L_SHOULDER], rSh = lm[LM.R_SHOULDER];
+  if (!domWrist || !lHip || !rHip || !lSh || !rSh) return null;
+
+  var midlineX = (lHip.x + rHip.x) / 2;
+  var shoulderWidth = Math.abs(lSh.x - rSh.x) || 0.001;
+
+  var rawOffset = (domWrist.x - midlineX) / shoulderWidth;
+  var offset = state.handedness === 'right' ? -rawOffset : rawOffset;
+
+  var side, confidence;
+  if (Math.abs(offset) < 0.15){
+    side = 'ambiguous'; confidence = 0;
+  } else {
+    side = offset > 0 ? 'forehand' : 'backhand';
+    confidence = Math.min(1, (Math.abs(offset) - 0.15) / 0.6);
+  }
+  return { side:side, offset:offset, confidence:confidence };
+}
+
+/* Confidence-weighted vote across the prep window relative to a given IMU
+   onset timestamp (performance.now()-scale ms). */
+function posePrepVote(onsetTimeMs){
+  var startMs = onsetTimeMs - PREP_WINDOW_START;
+  var endMs = onsetTimeMs - PREP_WINDOW_END;
+  var weights = { forehand:0, backhand:0 };
+  var frames = 0;
+
+  for (var i=0;i<poseBuffer.length;i++){
+    var p = poseBuffer[i];
+    if (p.t < startMs || p.t > endMs) continue;
+    frames++;
+    if (weights[p.side] !== undefined) weights[p.side] += (p.confidence || 0);
+  }
+  if (!frames) return null;
+  var winner = null, best = 0, total = 0;
+  Object.keys(weights).forEach(function(k){
+    total += weights[k];
+    if (weights[k] > best){ best = weights[k]; winner = k; }
+  });
+  if (!winner || best <= 0) return null;
+  return { side:winner, strength: total>0 ? best/total : 0, frames:frames };
+}
+
+var showCamPreview = false;
+var camCanvas = document.getElementById('cam-canvas');
+var camCtx = camCanvas.getContext('2d');
+
+function drawCamPreview(results){
+  if (!showCamPreview) return;
+  var w = camCanvas.width, h = camCanvas.height;
+  camCtx.save();
+  camCtx.clearRect(0,0,w,h);
+  camCtx.drawImage(results.image, 0, 0, w, h);
+  if (results.poseLandmarks){
+    if (typeof drawConnectors === 'function'){
+      drawConnectors(camCtx, results.poseLandmarks, POSE_CONNECTIONS, { color:'rgba(242,166,90,0.5)', lineWidth:1.5 });
+    }
+    var lm = results.poseLandmarks;
+    var midX = ((lm[LM.L_HIP].x + lm[LM.R_HIP].x)/2) * w;
+    camCtx.strokeStyle = 'rgba(95,180,232,0.9)';
+    camCtx.lineWidth = 1.5; camCtx.setLineDash([4,4]);
+    camCtx.beginPath(); camCtx.moveTo(midX,0); camCtx.lineTo(midX,h); camCtx.stroke();
+    camCtx.setLineDash([]);
+    var dw = state.handedness === 'right' ? lm[LM.R_WRIST] : lm[LM.L_WRIST];
+    if (dw){
+      camCtx.fillStyle = '#FFF6C8';
+      camCtx.beginPath(); camCtx.arc(dw.x*w, dw.y*h, 5, 0, Math.PI*2); camCtx.fill();
+    }
+  }
+  camCtx.restore();
+}
+
+function setCamPreview(on){
+  showCamPreview = on;
+  document.getElementById('cam-preview').style.display = on ? 'block' : 'none';
+}
+
+function onPoseResults(results){
+  drawCamPreview(results);
+  if (!results.poseLandmarks) return;
+  var info = poseStrokeSide(results.poseLandmarks);
+  if (!info) return;
+  pushPose({ t: performance.now(), side: info.side, offset: info.offset, confidence: info.confidence });
+  poseReady = true;
+}
+
+function initPose(){
+  var videoEl = document.getElementById('pose-video');
+  poseSolution = new Pose({
+    locateFile: function(file){ return 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/' + file; }
+  });
+  poseSolution.setOptions({
+    modelComplexity: 1, smoothLandmarks: true, enableSegmentation: false,
+    minDetectionConfidence: 0.5, minTrackingConfidence: 0.5
+  });
+  poseSolution.onResults(onPoseResults);
+  poseCamera = new Camera(videoEl, {
+    onFrame: async function(){ await poseSolution.send({ image: videoEl }); },
+    width: 640, height: 480
+  });
+  return poseCamera.start();
+}
+
+/* =========================================================================
+   SWING DETECTION — onset/rest/backswing-reversal ported from the tennis
+   test rig (proven good at isolating one contact event from raw IMU noise).
+   What differs is CONTACT RESOLUTION below: instead of classifying a stroke
+   type, we read paddle ANGLE (via the forward accel axis, a proxy for how
+   open/closed the paddle face is through the swing) to decide topspin vs
+   backspin vs flat, and the dominant gyro axis to decide left/right
+   placement. Power still comes from peak accel magnitude.
+   ========================================================================= */
+var GYRO_ONSET_THRESHOLD = 420;
+var ONSET_SAMPLES_TO_CONFIRM = 3;
+var GYRO_REST_THRESHOLD = 60;
+var REST_SAMPLES_TO_CONFIRM = 12;
+var MAX_SWING_MS = 900;
+
+var REVERSAL_GYRO_THRESHOLD = 280;
+var CONTACT_MIN_ACCEL = 2.6;
+var CONTACT_DIRECT_ACCEL = 5.5;
+
+var swingState = 'idle';
+var swingPhase = 'backswing';
+var dominantAxis = 0;
+var backswingSign = 0;
+var restStreak = 0, onsetStreak = 0;
+var onsetBuffer = [], motionSamples = [];
+var motionStartTime = null;
+var contactFired = false;
+var peakAccelMag = 0, samplesSincePeak = 0;
+var swingOnsetLocalMs = 0;
+
+var SWING_ACCEL_MIN = 2.2;
+var SWING_ACCEL_MAX = 11.0;
+var observedAccelMin = Infinity;
+var observedAccelMax = 0;
+
+function gyroMagnitude(s){ var g = s.gyro; return Math.sqrt(g[0]*g[0] + g[1]*g[1] + g[2]*g[2]); }
+function accelMagnitude(s){ var a = s.accel; return Math.sqrt(a[0]*a[0] + a[1]*a[1] + a[2]*a[2]); }
+
+/* Reads paddle face angle + swing direction from the motion window.
+   avgAccelZ (forward axis, averaged across the swing): a paddle closing
+   forward through contact (topspin drive) reads strongly positive; a
+   paddle staying open and brushing up (backspin/chop) reads near zero or
+   negative. initialGz sign gives which way the paddle swept — that's the
+   return's left/right placement, not a "forehand/backhand" label. */
+function resolvePaddleAngle(samples){
+  var avgAccelZ = samples.reduce(function(s,x){ return s + x.accel[2]; }, 0) / samples.length;
+  var earlyCount = Math.max(1, Math.floor(samples.length * 0.3));
+  var early = samples.slice(0, earlyCount);
+  var initialGz = early.reduce(function(s,x){ return s + x.gyro[2]; }, 0) / early.length;
+  var duration = samples[samples.length-1].t - samples[0].t;
+  var peakGyro = Math.max.apply(null, samples.map(gyroMagnitude));
+
+  var spinType = 'flat';
+  if (avgAccelZ > 0.9) spinType = 'topspin';
+  else if (avgAccelZ < -0.4) spinType = 'backspin';
+
+  var dirSign = initialGz >= 0 ? 1 : -1;
+  if (state.handedness === 'left') dirSign *= -1;
+  var sideSource = 'gyro';
+
+  // If the camera is running, let a confident prep-window vote settle the
+  // side instead — the wrist's position relative to the hips going into the
+  // swing is a cleaner forehand/backhand signal than gyro sign alone.
+  if (poseReady){
+    var vote = posePrepVote(swingOnsetLocalMs);
+    if (vote && vote.strength > 0.55 && vote.frames >= 2){
+      dirSign = vote.side === 'forehand' ? 1 : -1;
+      sideSource = 'pose (' + vote.side + ')';
+    }
+  }
+
+  return { spinType:spinType, dirSign:dirSign, avgAccelZ:avgAccelZ, duration:duration, peakGyro:peakGyro, sideSource:sideSource };
+}
+
+var SWING_COOLDOWN_MS = 300;
+var lastSwingRegisteredMs = 0;
+var lastButtonPressMs = 0;
+var BUTTON_JOSTLE_IGNORE_MS = 250;
+
+function handleImuSample(sample){
+  var mag = gyroMagnitude(sample);
+
+  if (swingState === 'idle'){
+    var now = performance.now();
+    var inCooldown = (now - lastSwingRegisteredMs) < SWING_COOLDOWN_MS;
+    var buttonJostle = (now - lastButtonPressMs) < BUTTON_JOSTLE_IGNORE_MS;
+
+    if (mag > GYRO_ONSET_THRESHOLD && !inCooldown && !buttonJostle){
+      onsetStreak++; onsetBuffer.push(sample);
+    } else {
+      onsetStreak = 0; onsetBuffer = [];
+    }
+
+    if (onsetStreak >= ONSET_SAMPLES_TO_CONFIRM){
+      swingState = 'motion';
+      motionSamples = onsetBuffer.slice();
+      motionStartTime = motionSamples[0].t;
+      onsetStreak = 0; onsetBuffer = [];
+      contactFired = false; peakAccelMag = 0; samplesSincePeak = 0;
+      swingOnsetLocalMs = performance.now();
+
+      var g = motionSamples[motionSamples.length-1].gyro;
+      var absx=Math.abs(g[0]), absy=Math.abs(g[1]), absz=Math.abs(g[2]);
+      if (absz >= absx && absz >= absy){ dominantAxis = 2; backswingSign = g[2]>=0?1:-1; }
+      else if (absy >= absx){ dominantAxis = 1; backswingSign = g[1]>=0?1:-1; }
+      else { dominantAxis = 0; backswingSign = g[0]>=0?1:-1; }
+      swingPhase = 'backswing';
+    }
+    return;
+  }
+
+  if (swingState === 'motion'){
+    motionSamples.push(sample);
+    var elapsedMs = (sample.t - motionStartTime) * 1000;
+
+    if (swingPhase === 'backswing'){
+      var val = sample.gyro[dominantAxis];
+      var reversed = (backswingSign > 0 && val < -REVERSAL_GYRO_THRESHOLD) ||
+                      (backswingSign < 0 && val > REVERSAL_GYRO_THRESHOLD);
+      var amag = accelMagnitude(sample);
+      if (reversed || amag > CONTACT_DIRECT_ACCEL){
+        swingPhase = 'forward';
+      }
+    }
+
+    if (swingPhase === 'forward' && !contactFired){
+      var amag2 = accelMagnitude(sample);
+      if (amag2 > peakAccelMag){ peakAccelMag = amag2; samplesSincePeak = 0; }
+      else { samplesSincePeak++; }
+
+      if (peakAccelMag > CONTACT_MIN_ACCEL && samplesSincePeak >= 1){
+        contactFired = true;
+        registerContact();
+      }
+    }
+
+    if (mag < GYRO_REST_THRESHOLD) restStreak++; else restStreak = 0;
+    if (restStreak >= REST_SAMPLES_TO_CONFIRM || elapsedMs > MAX_SWING_MS){
+      if (!contactFired && peakAccelMag > CONTACT_MIN_ACCEL) registerContact();
+      swingState = 'idle'; swingPhase = 'backswing';
+      motionSamples = []; restStreak = 0;
+    }
+    return;
+  }
+}
+
+function registerContact(){
+  lastSwingRegisteredMs = performance.now();
+  var result = resolvePaddleAngle(motionSamples);
+  observedAccelMin = Math.min(observedAccelMin, peakAccelMag);
+  observedAccelMax = Math.max(observedAccelMax, peakAccelMag);
+  sessionAccelEl.textContent = peakAccelMag.toFixed(1) + 'g';
+
+  paddleValueEl.textContent = result.spinType.toUpperCase();
+  paddleValueEl.className = result.spinType;
+  paddleSourceEl.textContent = result.sideSource + ' · ' + (result.dirSign > 0 ? 'right' : 'left') + ' · ' + Math.round(peakAccelMag*10)/10 + 'g';
+
+  resolveContact(result, peakAccelMag);
+}
+
+/* =========================================================================
+   CONTACT RESOLUTION — turn (paddle angle, direction, power) into an
+   outgoing shot: spin sign from spinType, aim X from dirSign + a placement
+   bias, speed from power.
+   ========================================================================= */
+function resolveContact(paddle, peakAccel){
+  if (!state.ballLive) { playWhiff(0.4); return; }
+
+  var powerNorm = Math.max(0, Math.min(1, (peakAccel - SWING_ACCEL_MIN) / (SWING_ACCEL_MAX - SWING_ACCEL_MIN)));
+
+  var incoming = state.returnFlight; // the ball currently approaching the player
+  var contactPt = incoming ? ballPositionAt(incoming, (performance.now() - state.returnStartLocal)/1000) : {x:0,y:CONTACT_HEIGHT_FT,z:PLAYER_Z};
+
+  // Timing check against the ideal contact window
+  var nowMs = performance.now();
+  var errMs = nowMs - state.idealContactMs;
+  var windowMs = PRESETS[state.preset].window;
+  drawHudTiming(errMs, windowMs);
+  var onTime = Math.abs(errMs) <= windowMs;
+  var cleanliness = onTime ? (1 - Math.abs(errMs)/windowMs) : Math.max(0.05, 1 - Math.abs(errMs)/(windowMs*3));
+
+  if (!onTime && Math.abs(errMs) > windowMs*2.2){
+    playWhiff(powerNorm);
+    outcomeLabel.textContent = 'MISS';
+    detailLabel.textContent = errMs < 0 ? 'swing was too early' : 'swing was too late';
+    state.ballLive = false; ball.visible = false; clearTrail();
+    if (rally.active) awardPoint('opponent', 'missed the return');
+    scheduleNextFeed();
+    return;
+  }
+
+  // Speed: base off feed speed scaled by power, spin flips sign by type
+  var speedMph = 14 + powerNorm * 34;
+  var spinRpm = paddle.spinType === 'topspin' ? (600 + powerNorm*1600)
+              : paddle.spinType === 'backspin' ? -(400 + powerNorm*900)
+              : 100;
+
+  // Aim: dirSign steers left/right, biased toward the open court in rally mode
+  var aimX = paddle.dirSign * (0.6 + powerNorm*1.6);
+  if (rally.active){
+    var openSide = rally.opponentX > 0 ? -1 : 1;
+    aimX = aimX*0.4 + openSide * (1.2 + powerNorm*1.1) * 0.6;
+  }
+  aimX = Math.max(-TABLE_WIDTH_HALF-0.3, Math.min(TABLE_WIDTH_HALF+0.3, aimX));
+
+  var start = { x: contactPt.x, y: CONTACT_HEIGHT_FT, z: PLAYER_Z };
+  var target = { x: aimX, y:0, z: -(1.2 + powerNorm*2.2) };
+  var flight = planShot(target, speedMph, spinRpm, start);
+
+  playPaddleContact(powerNorm, cleanliness);
+  addShake(0.15 + powerNorm*0.35);
+  sendScaledRumble(powerNorm, cleanliness);
+
+  sessionBestMph = Math.max(sessionBestMph, speedMph);
+  sessionBestEl.textContent = Math.round(sessionBestMph) + ' mph';
+  speedReadout.textContent = Math.round(speedMph) + ' mph';
+  outcomeLabel.textContent = onTime ? 'CONTACT' : (errMs<0 ? 'EARLY' : 'LATE');
+  detailLabel.textContent = paddle.spinType + ' · ' + (aimX>0.3?'to their forehand':aimX<-0.3?'to their backhand':'down the middle');
+
+  state.ballLive = true;
+  state.returnFlight = flight;
+  state.returnStartLocal = performance.now();
+  clearTrail();
+
+  if (flight.netted){
+    playNetCord();
+    outcomeLabel.textContent = 'NET';
+    state.ballLive = false;
+    if (rally.active) awardPoint('opponent', 'into the net');
+    scheduleNextFeed();
+    return;
+  }
+
+  if (!rally.active){
+    // machine mode: any clean contact that clears the net and lands on the
+    // machine's side counts as a "winner" for session stats
+    var landsOnFarSide = flight.bounceEvents.some(function(b){ return b.side === 'machine'; });
+    if (landsOnFarSide){
+      sessionWinners++; sessionWinnersEl.textContent = sessionWinners;
+    }
+    setTimeout(function(){ state.ballLive = false; ball.visible = false; clearTrail(); scheduleNextFeed(); }, flight.flightSec*1000 + 400);
+  } else {
+    state.rallyCount++; sessionRallyEl.textContent = state.rallyCount;
+    setTimeout(function(){ opponentReply(flight); }, flight.flightSec*1000);
+  }
+}
+
+/* =========================================================================
+   RALLY OPPONENT
+   ========================================================================= */
+function opponentReply(playerFlight){
+  var landing = playerFlight.landing;
+  if (!landing || Math.abs(landing.z) < 0.1 || landing.z > 0){
+    // ball never landed on the opponent's side — point to the player
+    if (playerFlight.netted) return; // already scored via net path
+    awardPoint('player', 'opponent could not reach it');
+    return;
+  }
+  var opp = OPPONENTS[state.preset];
+  var reachErr = Math.abs(landing.x - rally.opponentX);
+  if (reachErr > opp.reach){
+    awardPoint('player', 'winner — out of reach');
+    return;
+  }
+
+  opponentGroup.visible = true;
+  var targetX = -landing.x * 0.3 + (Math.random()-0.5)*opp.aimError;
+  targetX = Math.max(-TABLE_WIDTH_HALF, Math.min(TABLE_WIDTH_HALF, targetX));
+  var start = { x: landing.x, y: CONTACT_HEIGHT_FT+0.3, z: -TABLE_LEN_HALF - 0.4 };
+  var target = { x: targetX + (Math.random()-0.5)*opp.aimError, y:0, z: 1.0 + Math.random()*2.6 };
+  var speedMph = 12 + opp.power*20 + Math.random()*4;
+  var spinRpm = Math.random() < 0.6 ? 500+opp.power*900 : -(300+opp.power*500);
+  var flight = planShot(target, speedMph, spinRpm, start);
+
+  rally.opponentX = landing.x;
+  playPaddleContact(opp.power, 0.85);
+
+  if (flight.netted){
+    playNetCord();
+    awardPoint('player', 'opponent netted it');
+    return;
+  }
+
+  state.returnFlight = flight;
+  state.returnStartLocal = performance.now();
+  state.ballLive = true;
+  clearTrail();
+
+  var contact = findContactMoment(flight);
+  state.idealContactMs = performance.now() + (contact ? contact.t*1000 : 700);
+
+  var windowMs = OPPONENTS[state.preset] ? PRESETS[state.preset].window : 200;
+  setTimeout(function(){
+    drawHudTable(null, flight.landing);
+    if (state.ballLive && (performance.now() - state.idealContactMs) > windowMs*2.2){
+      awardPoint('opponent', 'missed the return');
+      state.ballLive = false; ball.visible = false; clearTrail();
+    }
+  }, flight.flightSec*1000 + windowMs*2.2 + 50);
+}
+
+function awardPoint(toPlayer, reason){
+  if (toPlayer === 'player') rally.playerPoints++; else rally.opponentPoints++;
+  updateScoreDisplay();
+  detailLabel.textContent = (toPlayer === 'player' ? 'Point — ' : 'Opponent point — ') + reason;
+  state.ballLive = false; ball.visible = false; clearTrail();
+  state.rallyCount = 0; sessionRallyEl.textContent = 0;
+  setTimeout(startRallyPoint, 1400);
+}
+
+function updateScoreDisplay(){
+  document.getElementById('session-score').textContent = rally.playerPoints + ' – ' + rally.opponentPoints;
+}
+
+function startRallyPoint(){
+  if (!rally.active) return;
+  rally.shotsThisPoint = 0;
+  feedBall();
+}
+
+/* =========================================================================
+   FEED / MACHINE MODE
+   ========================================================================= */
+function feedBall(){
+  if (state.feeding || state.ballLive) return;
+  state.feeding = true;
+  var preset = PRESETS[state.preset];
+  var zone = ZONES[Math.floor(Math.random()*ZONES.length)];
+  state.currentZone = zone;
+  var target = zoneTargetPoint(zone);
+  state.feedTarget = target;
+
+  var flight = planFeed(target, preset.speed, preset.spinRpm);
+  state.feedPlan = flight;
+
+  playFeed();
+  drawHudTable(target, null);
+
+  var contact = findContactMoment(flight);
+  state.idealContactMs = performance.now() + (contact ? contact.t*1000 : 900);
+
+  state.returnFlight = flight;
+  state.returnStartLocal = performance.now();
+  state.ballLive = true;
+  clearTrail();
+  state.feeding = false;
+  outcomeLabel.textContent = 'Incoming';
+  speedReadout.textContent = preset.speed + ' mph';
+
+  setTimeout(function(){
+    if (state.ballLive && (performance.now() - state.idealContactMs) > preset.window*2.2){
+      outcomeLabel.textContent = 'MISS';
+      detailLabel.textContent = 'no swing detected in time';
+      state.ballLive = false; ball.visible = false; clearTrail();
+      scheduleNextFeed();
+    }
+  }, flight.flightSec*1000 + preset.window*2.2 + 80);
+}
+
+function scheduleNextFeed(){
+  if (rally.active) return;
+  if (state.autoFeed){
+    setTimeout(feedBall, PRESETS[state.preset].interval);
+  }
+}
+
+/* =========================================================================
+   ANIMATE
+   ========================================================================= */
+var lastFrameT = performance.now();
+function animate(){
+  requestAnimationFrame(animate);
+  var now = performance.now();
+  var dtMs = now - lastFrameT; lastFrameT = now;
+
+  if (state.ballLive && state.returnFlight){
+    var tSec = (now - state.returnStartLocal)/1000;
+    var pos = ballPositionAt(state.returnFlight, tSec);
+    // Physics treats y=0 as the TABLE SURFACE; the scene treats y=0 as the
+    // floor, with the table top TABLE_HEIGHT_FT above it. Without this offset
+    // the ball renders down at shin height, passing under the table.
+    ball.visible = true;
+    var wy = ftToM(pos.y + TABLE_HEIGHT_FT);
+    ball.position.set(ftToM(pos.x), wy, ftToM(pos.z));
+    pushTrail({x:ftToM(pos.x), y:wy, z:ftToM(pos.z)});
+
+    // bounce sound trigger (nearest bounce event within a small time window)
+    state.returnFlight.bounceEvents.forEach(function(be){
+      if (!be._played && Math.abs(be.t - tSec) < 0.02){
+        be._played = true;
+        playBounce(0.5);
+      }
+    });
+
+    if (tSec >= state.returnFlight.flightSec){
+      // let it linger briefly then hide, handled by the setTimeout paths above
+    }
+  }
+
+  // player auto-slide toward the ball's x
+  if (state.returnFlight){
+    var incomingX = state.returnFlight.landing ? state.returnFlight.landing.x : 0;
+    state.targetPlayerX = Math.max(-REACH_FT, Math.min(REACH_FT, incomingX));
+  }
+  var dx = state.targetPlayerX - state.playerX;
+  var maxStep = PLAYER_SLIDE_SPEED * (dtMs/1000);
+  if (Math.abs(dx) > maxStep) state.playerX += Math.sign(dx)*maxStep; else state.playerX = state.targetPlayerX;
+  camera.position.x = ftToM(state.playerX * 0.5);
+
+  // camera shake decay
+  if (shakeAmount > 0.001){
+    camera.position.y = EYE_HEIGHT_M + (Math.random()-0.5)*0.03*shakeAmount;
+    shakeAmount *= 0.85;
+  } else {
+    camera.position.y = EYE_HEIGHT_M;
+  }
+  camera.position.z = ftToM(CAM_Z_FT);
+  camera.fov = BASE_FOV + fovKick;
+  fovKick *= 0.85;
+  camera.updateProjectionMatrix();
+  // Aim at the table surface around the net so the playing area sits in the
+  // lower two-thirds of frame, the way it looks when you're stood at the end.
+  camera.lookAt(ftToM(state.playerX*0.3), ftToM(TABLE_HEIGHT_FT), 0);
+
+  opponentGroup.position.x = ftToM(rally.opponentX * 0.5);
+
+  renderer.render(scene, camera);
+}
+
+/* =========================================================================
+   UI WIRING
+   ========================================================================= */
+function setPreset(name){
+  state.preset = name;
+  Object.keys(btns).forEach(function(k){ btns[k].classList.toggle('active', k===name); });
+}
+btns.easy.onclick = function(){ setPreset('easy'); };
+btns.medium.onclick = function(){ setPreset('medium'); };
+btns.hard.onclick = function(){ setPreset('hard'); };
+setPreset('medium');
+
+document.getElementById('btn-feed').onclick = feedBall;
+
+var autoBtn = document.getElementById('btn-auto');
+autoBtn.onclick = function(){
+  state.autoFeed = !state.autoFeed;
+  autoBtn.textContent = 'Auto-feed: ' + (state.autoFeed ? 'on' : 'off');
+  autoBtn.classList.toggle('active', state.autoFeed);
+  if (state.autoFeed && !state.ballLive && !rally.active) feedBall();
+};
+
+var handBtn = document.getElementById('btn-hand');
+handBtn.onclick = function(){
+  state.handedness = state.handedness === 'right' ? 'left' : 'right';
+  handBtn.textContent = 'Plays: ' + state.handedness;
+};
+
+document.getElementById('btn-recenter').onclick = function(){
+  state.playerX = 0; state.targetPlayerX = 0;
+  detailLabel.textContent = 'paddle recentered';
+};
+
+var rallyBtn = document.getElementById('btn-rally');
+rallyBtn.onclick = function(){
+  rally.active = !rally.active;
+  rallyBtn.textContent = 'Mode: ' + (rally.active ? 'rally' : 'machine');
+  rallyBtn.classList.toggle('active', rally.active);
+  opponentGroup.visible = rally.active;
+  machine.visible = !rally.active;
+
+  if (rally.active){
+    rally.playerPoints = 0; rally.opponentPoints = 0; rally.shotsThisPoint = 0;
+    rally.opponentX = 0; rally.opponentTargetX = 0;
+    updateScoreDisplay();
+    detailLabel.textContent = 'rally mode — press A (or Feed) to start a point';
+  } else {
+    detailLabel.textContent = 'ball machine mode';
+  }
+};
+
+var cameraBtn = document.getElementById('btn-camera');
+cameraBtn.onclick = function(){
+  if (poseCamera){ setCamPreview(!showCamPreview); return; }
+  cameraBtn.textContent = 'Starting...';
+  initPose().then(function(){
+    cameraBtn.textContent = 'Camera: on';
+    cameraBtn.classList.add('active');
+    setCamPreview(true);
+    detailLabel.textContent = 'camera on — forehand/backhand fusion active';
+  }).catch(function(err){
+    cameraBtn.textContent = 'Camera failed';
+    detailLabel.textContent = 'camera error: ' + err.message;
+  });
+};
+
+document.getElementById('btn-fullscreen').onclick = function(){
+  document.body.classList.toggle('fs-mode');
+  setTimeout(resizeRenderer, 60);
+};
+
+window.addEventListener('keydown', function(e){
+  if (e.code === 'Space'){ e.preventDefault(); feedBall(); }
+});
+window.addEventListener('resize', resizeRenderer);
+
+/* =========================================================================
+   WEBSOCKET — raw IMU in, rumble out. Same bridge protocol as tennis;
+   tennis_bridge_server.py works unmodified for this client.
+   ========================================================================= */
+var ws = null;
+
+function sendRumble(preset, duration_ms){
+  if (ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({ type:'rumble', preset:preset, side:'R', duration_ms:duration_ms || 100 }));
+  }
+}
+
+function sendScaledRumble(power, cleanliness){
+  if (ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({
+      type:'rumble', side:'R',
+      power: Math.max(0, Math.min(1, power)),
+      cleanliness: Math.max(0, Math.min(1, cleanliness))
+    }));
+  }
+}
+
+function handleButtonPress(button){
+  lastButtonPressMs = performance.now();
+  switch (button){
+    case 'A':
+    case 'DOWN':
+      feedBall();
+      break;
+    case 'B':
+    case 'RIGHT':
+      autoBtn.click();
+      break;
+    case 'X':
+    case 'UP':
+      var order = ['easy', 'medium', 'hard'];
+      var next = order[(order.indexOf(state.preset) + 1) % order.length];
+      setPreset(next);
+      detailLabel.textContent = 'difficulty -> ' + next;
+      break;
+    case 'Y':
+    case 'LEFT':
+      if (!soundEnabled) soundBtn.click();
+      break;
+    case 'RSTICK':
+    case 'LSTICK':
+      rallyBtn.click();
+      break;
+    case 'PLUS':
+    case 'MINUS':
+      handBtn.click();
+      break;
+    case 'ZR':
+    case 'ZL':
+      document.getElementById('btn-recenter').click();
+      break;
+    case 'R':
+    case 'L':
+      if (poseCamera) setCamPreview(!showCamPreview);
+      break;
+    default:
+      break;
+  }
+}
+
+function connect(){
+  ws = new WebSocket('ws://localhost:8765');
+  ws.onopen = function(){
+    statusEl.textContent = 'Connected — A (or D-pad down) feeds a ball, B toggles auto-feed';
+  };
+  ws.onclose = function(){
+    statusEl.textContent = 'Disconnected — is tennis_bridge_server.py running? Retrying...';
+    setTimeout(connect, 2000);
+  };
+  ws.onerror = function(){ ws.close(); };
+  ws.onmessage = function(evt){
+    var msg;
+    try { msg = JSON.parse(evt.data); } catch(err){ return; }
+    if (msg.type === 'imu_sample') handleImuSample(msg);
+    else if (msg.type === 'button_press') handleButtonPress(msg.button);
+  };
+}
+
+connect();
+resizeRenderer();
+animate();
+</script>
+
+</body>
+</html>

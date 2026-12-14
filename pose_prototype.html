@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Pose Tracking — Swing Prototype</title>
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600&family=Oswald:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  html, body { height:100%; margin:0; }
+  body { font-family:'Oswald', sans-serif; background:#0C1014; color:#EAF2F5; padding:16px 20px; box-sizing:border-box; }
+  h2 { font-family:'Teko', sans-serif; font-weight:600; font-size:30px; letter-spacing:0.02em; text-transform:uppercase; margin:0 0 10px; }
+  button { cursor:pointer; font-family:'Oswald', sans-serif; text-transform:uppercase; letter-spacing:0.05em; font-size:12px;
+           padding:9px 14px; background:#16303F; color:#CFE3EC; border:1px solid #24506A; border-radius:3px; }
+  button.active { background:#1E5B3A; border-color:#7DC242; color:#E6F5DC; }
+
+  #layout { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap; }
+  #video-wrap { position:relative; width:640px; max-width:100%; border:2px solid #22303A; border-radius:5px; overflow:hidden; background:#000; }
+  #input-video { display:none; }
+  #overlay { display:block; width:100%; height:auto; }
+
+  #side-panel { flex:1; min-width:300px; }
+  .panel { background:#101A20; border:1px solid #22303A; border-radius:6px; padding:12px 14px; margin-bottom:12px; }
+  .panel h3 { font-size:11px; text-transform:uppercase; letter-spacing:0.1em; color:#6D8794; margin:0 0 10px; font-weight:normal; }
+
+  #side-readout { font-family:'Teko', sans-serif; font-size:44px; line-height:1; letter-spacing:0.03em; text-transform:uppercase; color:#6D8794; text-align:center; }
+  #side-readout.forehand { color:#7DC242; }
+  #side-readout.backhand { color:#5FB4E8; }
+  #side-readout.serve { color:#FAC775; }
+  #side-detail { font-size:11px; color:#5B7280; text-align:center; margin-top:6px; text-transform:uppercase; letter-spacing:0.05em; }
+
+  .metric-row { display:flex; justify-content:space-between; font-size:12px; padding:4px 0; border-bottom:1px solid #1A262E; }
+  .metric-row:last-child { border-bottom:none; }
+  .metric-label { color:#6D8794; }
+  .metric-value { color:#C6F04A; font-variant-numeric:tabular-nums; }
+
+  #controls { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  #status { font-size:12px; color:#6D8794; margin-bottom:10px; }
+  #log { max-height:180px; overflow-y:auto; font-size:11px; font-family:'Courier New', monospace; color:#9DB3BE; }
+  .log-row { padding:3px 0; border-bottom:1px solid #1A262E; }
+
+  #calib-state { font-size:12px; color:#FAC775; margin-top:8px; min-height:16px; }
+  #court-x-bar { height:22px; background:#16232B; border-radius:3px; position:relative; margin-top:8px; overflow:hidden; }
+  #court-x-fill { position:absolute; top:0; bottom:0; width:4px; background:#C6F04A; left:50%; }
+  #court-x-label { font-size:10px; color:#5B7280; text-align:center; margin-top:4px; }
+</style>
+</head>
+<body>
+
+<h2>Pose Tracking — Swing Prototype</h2>
+<div id="status">Loading MediaPipe...</div>
+
+<div id="controls">
+  <button id="btn-start">Start camera</button>
+  <button id="btn-hand">Dominant: right</button>
+  <button id="btn-calib-left">Set left limit</button>
+  <button id="btn-calib-right">Set right limit</button>
+  <button id="btn-record">Record session</button>
+  <button id="btn-download">Download JSON</button>
+</div>
+
+<div id="layout">
+  <div id="video-wrap">
+    <video id="input-video" playsinline></video>
+    <canvas id="overlay" width="640" height="480"></canvas>
+  </div>
+
+  <div id="side-panel">
+    <div class="panel">
+      <h3>Stroke side (wrist vs torso midline)</h3>
+      <div id="side-readout">—</div>
+      <div id="side-detail">waiting for pose</div>
+    </div>
+
+    <div class="panel">
+      <h3>Signal quality</h3>
+      <div class="metric-row"><span class="metric-label">Pose FPS</span><span class="metric-value" id="m-fps">—</span></div>
+      <div class="metric-row"><span class="metric-label">Inference time</span><span class="metric-value" id="m-infer">—</span></div>
+      <div class="metric-row"><span class="metric-label">Wrist visibility</span><span class="metric-value" id="m-vis">—</span></div>
+      <div class="metric-row"><span class="metric-label">Wrist offset (norm)</span><span class="metric-value" id="m-offset">—</span></div>
+      <div class="metric-row"><span class="metric-label">Wrist height vs shoulder</span><span class="metric-value" id="m-height">—</span></div>
+      <div class="metric-row"><span class="metric-label">Buffer depth</span><span class="metric-value" id="m-buffer">—</span></div>
+    </div>
+
+    <div class="panel">
+      <h3>Lateral position (2-point calibration)</h3>
+      <div id="calib-state">Not calibrated — stand at your left limit and click "Set left limit"</div>
+      <div id="court-x-bar"><div id="court-x-fill"></div></div>
+      <div id="court-x-label">court X: —</div>
+    </div>
+
+    <div class="panel">
+      <h3>Event log</h3>
+      <div id="log"><div class="log-row">—</div></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
+<script>
+/* =========================================================================
+   LANDMARK INDICES (MediaPipe Pose, 33-point BlazePose)
+   Labels are anatomical — "left" means the subject's left, not screen left.
+   ========================================================================= */
+var LM = {
+  L_SHOULDER:11, R_SHOULDER:12,
+  L_ELBOW:13,    R_ELBOW:14,
+  L_WRIST:15,    R_WRIST:16,
+  L_HIP:23,      R_HIP:24
+};
+
+/* Serve requires the hand to stay high across consecutive frames, not just
+   clip above the shoulder for an instant during a follow-through. */
+var OVERHEAD_FRAMES_REQUIRED = 4;
+var overheadStreak = 0;
+
+var videoEl = document.getElementById('input-video');
+var overlay = document.getElementById('overlay');
+var ctx = overlay.getContext('2d');
+var statusEl = document.getElementById('status');
+
+var state = {
+  handedness: 'right',
+  running: false,
+  recording: false,
+  calibLeftPx: null,   // normalized x when standing at left limit
+  calibRightPx: null,
+  lastPose: null
+};
+
+/* =========================================================================
+   TIMESTAMPED POSE BUFFER
+   This is the whole latency story: we don't consume "latest pose," we keep a
+   short history and query it retroactively. When the IMU reports contact, we
+   look up where the body actually was at swing-onset time — a moment that's
+   already in the past, so camera lag stops mattering for classification.
+   ========================================================================= */
+var POSE_BUFFER_MS = 3000;
+var poseBuffer = [];
+
+function pushPose(entry){
+  poseBuffer.push(entry);
+  var cutoff = entry.t - POSE_BUFFER_MS;
+  while (poseBuffer.length && poseBuffer[0].t < cutoff) poseBuffer.shift();
+}
+
+/* Query the buffer for the pose nearest a given timestamp. This is what the
+   court UI would call at contact, passing the swing's onset time. */
+function poseAt(timestampMs){
+  if (!poseBuffer.length) return null;
+  var best = poseBuffer[0], bestDelta = Math.abs(best.t - timestampMs);
+  for (var i = 1; i < poseBuffer.length; i++){
+    var d = Math.abs(poseBuffer[i].t - timestampMs);
+    if (d < bestDelta){ best = poseBuffer[i]; bestDelta = d; }
+  }
+  return { pose:best, deltaMs:bestDelta };
+}
+
+/* =========================================================================
+   METRICS
+   ========================================================================= */
+var frameTimes = [];
+var lastInferMs = 0;
+
+function updateFps(){
+  var now = performance.now();
+  frameTimes.push(now);
+  while (frameTimes.length && frameTimes[0] < now - 1000) frameTimes.shift();
+  document.getElementById('m-fps').textContent = frameTimes.length + ' fps';
+}
+
+/* =========================================================================
+   CORE SIGNAL — which side of the torso is the dominant wrist on?
+   Deliberately RELATIVE: wrist x minus torso-midline x, normalized by
+   shoulder width. That makes it independent of how far you are from the
+   camera, where you're standing in frame, or your body size — no calibration
+   needed, unlike absolute position which does need it.
+   ========================================================================= */
+function computeStrokeSide(lm){
+  var domWrist = state.handedness === 'right' ? lm[LM.R_WRIST] : lm[LM.L_WRIST];
+  var lHip = lm[LM.L_HIP], rHip = lm[LM.R_HIP];
+  var lSh = lm[LM.L_SHOULDER], rSh = lm[LM.R_SHOULDER];
+  if (!domWrist || !lHip || !rHip || !lSh || !rSh) return null;
+
+  var midlineX = (lHip.x + rHip.x) / 2;
+  var shoulderWidth = Math.abs(lSh.x - rSh.x) || 0.001;
+  var shoulderY = (lSh.y + rSh.y) / 2;
+  var hipY = (lHip.y + rHip.y) / 2;
+  var torsoHeight = Math.abs(hipY - shoulderY) || 0.001;
+
+  // Normalized offset: how many shoulder-widths is the wrist from midline.
+  var rawOffset = (domWrist.x - midlineX) / shoulderWidth;
+
+  // MediaPipe's anatomical right lands on the LOWER x side of the image when
+  // the subject faces the camera, so flip so positive always means
+  // "out on the dominant side."
+  var offset = state.handedness === 'right' ? -rawOffset : rawOffset;
+
+  // Vertical: image y grows downward, so a wrist ABOVE the shoulder line has
+  // the smaller y. Normalized by torso height so it's size-independent like
+  // the lateral signal.
+  var heightAboveShoulder = (shoulderY - domWrist.y) / torsoHeight;
+
+  var visibility = domWrist.visibility !== undefined ? domWrist.visibility : 1;
+
+  // Overhead beats lateral, but only when SUSTAINED. A groundstroke
+  // follow-through briefly carries the wrist up over the shoulder too, which
+  // was throwing spurious 'serve' reads late in the swing. A real serve holds
+  // the hand high through the whole trophy/drop phase, so we require the
+  // condition to persist across several frames before calling it.
+  var side, confidence;
+  var overheadNow = heightAboveShoulder > 0.55;
+  if (overheadNow) overheadStreak++; else overheadStreak = 0;
+
+  if (overheadStreak >= OVERHEAD_FRAMES_REQUIRED){
+    side = 'serve';
+    confidence = Math.min(1, (heightAboveShoulder - 0.55) / 0.6);
+  } else if (Math.abs(offset) < 0.18){
+    // Dead zone near the midline where the call is genuinely ambiguous —
+    // better to report unsure than to guess.
+    side = 'ambiguous';
+    confidence = 0;
+  } else {
+    side = offset > 0 ? 'forehand' : 'backhand';
+    confidence = Math.min(1, (Math.abs(offset) - 0.18) / 0.7);
+  }
+
+  return {
+    side:side, offset:offset, confidence:confidence,
+    visibility:visibility, midlineX:midlineX,
+    heightAboveShoulder:heightAboveShoulder
+  };
+}
+
+/* Lateral court position from 2-point calibration. Absolute position needs
+   calibration precisely because it maps pixels to feet — unlike the relative
+   side signal above. */
+function computeCourtX(lm){
+  if (state.calibLeftPx === null || state.calibRightPx === null) return null;
+  var lHip = lm[LM.L_HIP], rHip = lm[LM.R_HIP];
+  if (!lHip || !rHip) return null;
+  var hipX = (lHip.x + rHip.x) / 2;
+
+  var span = state.calibRightPx - state.calibLeftPx;
+  if (Math.abs(span) < 0.01) return null;
+  var t = (hipX - state.calibLeftPx) / span;   // 0 at left limit, 1 at right
+  return { t:t, courtX: (t - 0.5) * 27 };      // map onto 27ft singles width
+}
+
+/* =========================================================================
+   RENDER
+   ========================================================================= */
+function drawOverlay(results){
+  ctx.save();
+  ctx.clearRect(0, 0, overlay.width, overlay.height);
+  ctx.drawImage(results.image, 0, 0, overlay.width, overlay.height);
+
+  if (results.poseLandmarks){
+    drawConnectors(ctx, results.poseLandmarks, POSE_CONNECTIONS,
+                   { color:'rgba(198,240,74,0.55)', lineWidth:2 });
+    drawLandmarks(ctx, results.poseLandmarks,
+                  { color:'#5FB4E8', lineWidth:1, radius:3 });
+
+    // Torso midline — the reference the side signal is measured against.
+    var lm = results.poseLandmarks;
+    var midX = ((lm[LM.L_HIP].x + lm[LM.R_HIP].x) / 2) * overlay.width;
+    ctx.strokeStyle = 'rgba(250,199,117,0.85)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.moveTo(midX, 0); ctx.lineTo(midX, overlay.height);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Highlight the dominant wrist.
+    var dw = state.handedness === 'right' ? lm[LM.R_WRIST] : lm[LM.L_WRIST];
+    if (dw){
+      ctx.fillStyle = '#FFF6C8';
+      ctx.beginPath();
+      ctx.arc(dw.x * overlay.width, dw.y * overlay.height, 8, 0, Math.PI*2);
+      ctx.fill();
+      ctx.strokeStyle = '#C6F04A';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/* =========================================================================
+   RESULTS HANDLER
+   ========================================================================= */
+var recordedFrames = [];
+
+function onResults(results){
+  lastInferMs = performance.now() - inferStart;
+  updateFps();
+  drawOverlay(results);
+
+  if (!results.poseLandmarks){
+    document.getElementById('side-detail').textContent = 'no body detected';
+    return;
+  }
+
+  var lm = results.poseLandmarks;
+  var sideInfo = computeStrokeSide(lm);
+  var courtInfo = computeCourtX(lm);
+  var now = performance.now();
+
+  if (sideInfo){
+    var readout = document.getElementById('side-readout');
+    readout.textContent = sideInfo.side === 'ambiguous' ? 'UNSURE' : sideInfo.side.toUpperCase();
+    readout.className = (sideInfo.side === 'ambiguous') ? '' : sideInfo.side;
+    document.getElementById('side-detail').textContent =
+      'offset ' + sideInfo.offset.toFixed(2) +
+      ' · height ' + sideInfo.heightAboveShoulder.toFixed(2) +
+      ' · conf ' + (sideInfo.confidence*100).toFixed(0) + '%';
+
+    document.getElementById('m-vis').textContent = (sideInfo.visibility*100).toFixed(0) + '%';
+    document.getElementById('m-offset').textContent = sideInfo.offset.toFixed(3);
+    document.getElementById('m-height').textContent = sideInfo.heightAboveShoulder.toFixed(3);
+  }
+
+  document.getElementById('m-infer').textContent = lastInferMs.toFixed(0) + ' ms';
+
+  if (courtInfo){
+    var pct = Math.max(0, Math.min(1, courtInfo.t));
+    document.getElementById('court-x-fill').style.left = (pct * 100) + '%';
+    document.getElementById('court-x-label').textContent =
+      'court X: ' + courtInfo.courtX.toFixed(1) + ' ft from center';
+  }
+
+  var entry = {
+    t: now,
+    wrist: state.handedness === 'right' ? lm[LM.R_WRIST] : lm[LM.L_WRIST],
+    lHip: lm[LM.L_HIP], rHip: lm[LM.R_HIP],
+    lShoulder: lm[LM.L_SHOULDER], rShoulder: lm[LM.R_SHOULDER],
+    side: sideInfo ? sideInfo.side : null,
+    offset: sideInfo ? sideInfo.offset : null,
+    confidence: sideInfo ? sideInfo.confidence : null,
+    courtX: courtInfo ? courtInfo.courtX : null,
+    inferMs: lastInferMs
+  };
+  pushPose(entry);
+  state.lastPose = entry;
+
+  document.getElementById('m-buffer').textContent = poseBuffer.length + ' frames';
+
+  if (state.recording) recordedFrames.push(entry);
+}
+
+/* =========================================================================
+   MEDIAPIPE SETUP
+   ========================================================================= */
+var inferStart = 0;
+var pose = new Pose({
+  locateFile: function(file){
+    return 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/' + file;
+  }
+});
+pose.setOptions({
+  modelComplexity: 1,        // 0 = fastest/roughest, 1 = balanced, 2 = most accurate/slowest
+  smoothLandmarks: true,     // temporal smoothing — helps jitter, adds a touch of lag
+  enableSegmentation: false,
+  minDetectionConfidence: 0.5,
+  minTrackingConfidence: 0.5
+});
+pose.onResults(onResults);
+
+var mpCamera = null;
+
+document.getElementById('btn-start').onclick = function(){
+  if (state.running) return;
+  statusEl.textContent = 'Requesting camera...';
+
+  mpCamera = new Camera(videoEl, {
+    onFrame: async function(){
+      inferStart = performance.now();
+      await pose.send({ image: videoEl });
+    },
+    width: 640,
+    height: 480
+  });
+
+  mpCamera.start().then(function(){
+    state.running = true;
+    statusEl.textContent = 'Camera running — stand back far enough that your hips and both arms stay in frame';
+    this.classList && this.classList.add('active');
+    document.getElementById('btn-start').classList.add('active');
+    document.getElementById('btn-start').textContent = 'Camera on';
+    logEvent('camera started');
+  }).catch(function(err){
+    statusEl.textContent = 'Camera failed: ' + err.message;
+  });
+};
+
+/* =========================================================================
+   CONTROLS
+   ========================================================================= */
+var handBtn = document.getElementById('btn-hand');
+handBtn.onclick = function(){
+  state.handedness = state.handedness === 'right' ? 'left' : 'right';
+  handBtn.textContent = 'Dominant: ' + state.handedness;
+  logEvent('handedness -> ' + state.handedness);
+};
+
+function currentHipX(){
+  if (!state.lastPose) return null;
+  return (state.lastPose.lHip.x + state.lastPose.rHip.x) / 2;
+}
+
+document.getElementById('btn-calib-left').onclick = function(){
+  var hx = currentHipX();
+  if (hx === null){ logEvent('calib failed — no pose'); return; }
+  state.calibLeftPx = hx;
+  logEvent('left limit set @ ' + hx.toFixed(3));
+  updateCalibState();
+};
+document.getElementById('btn-calib-right').onclick = function(){
+  var hx = currentHipX();
+  if (hx === null){ logEvent('calib failed — no pose'); return; }
+  state.calibRightPx = hx;
+  logEvent('right limit set @ ' + hx.toFixed(3));
+  updateCalibState();
+};
+
+function updateCalibState(){
+  var el = document.getElementById('calib-state');
+  if (state.calibLeftPx === null && state.calibRightPx === null){
+    el.textContent = 'Not calibrated — stand at your left limit and click "Set left limit"';
+  } else if (state.calibLeftPx === null){
+    el.textContent = 'Right limit set. Now stand at your left limit.';
+  } else if (state.calibRightPx === null){
+    el.textContent = 'Left limit set. Now stand at your right limit.';
+  } else {
+    el.textContent = 'Calibrated — span ' + Math.abs(state.calibRightPx - state.calibLeftPx).toFixed(3) + ' normalized units';
+  }
+}
+
+var recordBtn = document.getElementById('btn-record');
+recordBtn.onclick = function(){
+  state.recording = !state.recording;
+  if (state.recording){ recordedFrames = []; }
+  recordBtn.textContent = state.recording ? 'Stop recording' : 'Record session';
+  recordBtn.classList.toggle('active', state.recording);
+  logEvent(state.recording ? 'recording started' : 'recording stopped — ' + recordedFrames.length + ' frames');
+};
+
+document.getElementById('btn-download').onclick = function(){
+  if (!recordedFrames.length){ logEvent('nothing recorded yet'); return; }
+  var blob = new Blob([JSON.stringify(recordedFrames, null, 2)], { type:'application/json' });
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = 'pose_session_' + Date.now() + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  logEvent('downloaded ' + recordedFrames.length + ' frames');
+};
+
+function logEvent(msg){
+  var log = document.getElementById('log');
+  if (log.children.length === 1 && log.children[0].textContent === '—') log.innerHTML = '';
+  var row = document.createElement('div');
+  row.className = 'log-row';
+  row.textContent = new Date().toLocaleTimeString() + '  ' + msg;
+  log.prepend(row);
+}
+
+/* =========================================================================
+   RETROACTIVE LOOKUP DEMO
+   Press "L" right after finishing a swing. This reads the buffer at several
+   points in the past at once, so you can see which lookback actually gives a
+   trustworthy read. Expect the late samples to be wrong on groundstrokes —
+   the follow-through carries the wrist across the midline, so sampling at or
+   after contact reports the OPPOSITE stroke. The preparation phase is where
+   forehand and backhand separate most cleanly.
+   ========================================================================= */
+var LOOKBACK_POINTS = [700, 550, 400, 300, 200, 100, 0];
+
+window.addEventListener('keydown', function(e){
+  if (e.key === 'l' || e.key === 'L'){
+    var now = performance.now();
+    if (!poseBuffer.length){ logEvent('lookup: buffer empty'); return; }
+    var parts = [];
+    LOOKBACK_POINTS.forEach(function(ms){
+      var hit = poseAt(now - ms);
+      if (!hit) return;
+      var s = hit.pose.side || 'n/a';
+      parts.push('-' + ms + 'ms:' + s.substr(0,4) +
+                 '(' + (hit.pose.offset !== null ? hit.pose.offset.toFixed(2) : '—') + ')');
+    });
+    logEvent(parts.join('  '));
+  }
+
+  // "V" takes a majority vote across a preparation-phase window instead of a
+  // single sample — more robust if individual frames flicker.
+  if (e.key === 'v' || e.key === 'V'){
+    var vote = voteOverWindow(performance.now() - 600, performance.now() - 250);
+    if (!vote){ logEvent('vote: no frames in window'); return; }
+    logEvent('vote (-600ms..-250ms): ' + vote.winner +
+             '  [fh ' + vote.counts.forehand +
+             ' / bh ' + vote.counts.backhand +
+             ' / serve ' + vote.counts.serve +
+             ' / amb ' + vote.counts.ambiguous + ']');
+  }
+});
+
+/* Majority vote across a time window, weighted by each frame's confidence. */
+function voteOverWindow(startMs, endMs){
+  var counts = { forehand:0, backhand:0, serve:0, ambiguous:0 };
+  var weights = { forehand:0, backhand:0, serve:0 };
+  var found = 0;
+
+  for (var i = 0; i < poseBuffer.length; i++){
+    var p = poseBuffer[i];
+    if (p.t < startMs || p.t > endMs) continue;
+    found++;
+    if (p.side && counts[p.side] !== undefined) counts[p.side]++;
+    if (p.side && weights[p.side] !== undefined) weights[p.side] += (p.confidence || 0);
+  }
+  if (!found) return null;
+
+  var winner = 'ambiguous', best = 0;
+  Object.keys(weights).forEach(function(k){
+    if (weights[k] > best){ best = weights[k]; winner = k; }
+  });
+  return { winner:winner, counts:counts, weights:weights, frames:found };
+}
+
+statusEl.textContent = 'Ready — click "Start camera"';
+updateCalibState();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Tennis — Ball Machine</title>
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600&family=Oswald:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  html, body { height:100%; margin:0; }
+  body { font-family:'Oswald', sans-serif; background:#0C1014; color:#EAF2F5; width:100vw; height:100vh; max-width:none; padding:20px 24px; box-sizing:border-box; display:flex; flex-direction:column; }
+  button { cursor:pointer; font-family:'Oswald', sans-serif; text-transform:uppercase; letter-spacing:0.05em; font-size:13px; }
+  h2 { font-family:'Teko', sans-serif; font-weight:600; font-size:32px; letter-spacing:0.02em; text-transform:uppercase; color:#EAF2F5; margin:0 0 0.5rem; flex-shrink:0; }
+
+  .preset-btn { flex:1; padding:10px; background:#16303F; color:#CFE3EC; border:1px solid #24506A; border-radius:3px; }
+  .preset-btn.active { background:#1E5B3A; border-color:#7DC242; color:#E6F5DC; }
+
+  #status { font-size:12px; color:#6D8794; margin-top:8px; text-align:center; flex-shrink:0; }
+
+  body.fs-mode { padding:0; }
+  body.fs-mode #court-wrap { position:fixed; inset:0; width:100vw; height:100vh; border:none; border-radius:0; z-index:1; margin:0; }
+  body.fs-mode h2 { position:fixed; top:16px; left:20px; z-index:3; font-size:22px; margin:0; background:rgba(8,12,16,0.45); padding:4px 12px; border-radius:4px; }
+  body.fs-mode #controls-row { position:fixed; top:16px; right:20px; z-index:3; margin:0; background:rgba(8,12,16,0.45); padding:6px; border-radius:6px; width:auto; }
+  body.fs-mode #controls-row .preset-btn { padding:6px 10px; font-size:11px; }
+  body.fs-mode #status { position:fixed; top:104px; left:20px; z-index:3; background:rgba(8,12,16,0.45); padding:4px 12px; border-radius:4px; }
+  body.fs-mode #scoreboard { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:3; width:min(90vw,460px); background:rgba(8,11,14,0.78); }
+  body.fs-mode #session-panel { position:fixed; top:62px; left:20px; z-index:3; background:rgba(8,12,16,0.55); padding:4px 12px; border-radius:4px; margin:0; }
+
+  #scoreboard { background:#080B0E; border:3px solid #22303A; border-radius:4px; padding:1.25rem 1rem; text-align:center; flex-shrink:0; }
+  #outcome-label { font-family:'Teko', sans-serif; font-size:20px; font-weight:600; letter-spacing:0.1em; margin-bottom:4px; color:#6D8794; text-transform:uppercase; }
+  #speed-readout { font-family:'Teko', sans-serif; font-size:56px; font-weight:600; letter-spacing:0.03em; color:#C6F04A; text-shadow:0 0 12px rgba(198,240,74,0.4); line-height:1; }
+  #detail-label { font-size:11px; color:#5B7280; margin-top:8px; text-transform:uppercase; letter-spacing:0.04em; }
+
+  #court-wrap { position:relative; width:100%; flex:1 1 auto; min-height:200px; margin:0 0 1rem; border:3px solid #22303A; border-radius:4px; overflow:hidden; background:#7FB3E0; }
+  #court-canvas { display:block; width:100%; height:100%; }
+
+  #session-panel { font-size:11px; color:#9DB3BE; margin-top:6px; flex-shrink:0; }
+  #session-panel b { color:#C6F04A; }
+
+  #hud { position:absolute; left:14px; bottom:14px; z-index:4; display:flex; gap:14px; align-items:flex-end; pointer-events:none; }
+  .hud-block { background:rgba(6,9,12,0.62); border:1px solid rgba(198,240,74,0.28); border-radius:5px; padding:7px 9px; }
+  .hud-label { font-size:9.5px; letter-spacing:0.14em; text-transform:uppercase; color:#7E9AA6; margin-bottom:5px; }
+  #hud-court, #hud-timing { display:block; }
+  #hud-timing-text { font-size:10px; letter-spacing:0.06em; text-transform:uppercase; color:#9DB3BE; margin-top:4px; text-align:center; }
+  #hud-stroke { position:absolute; right:14px; bottom:14px; z-index:4; background:rgba(6,9,12,0.62); border:1px solid rgba(198,240,74,0.28); border-radius:5px; padding:7px 12px; pointer-events:none; }
+  #hud-stroke-value { font-family:'Teko', sans-serif; font-size:28px; letter-spacing:0.04em; text-transform:uppercase; line-height:1; color:#6D8794; }
+  #hud-stroke-value.forehand { color:#7DC242; }
+  #hud-stroke-value.backhand { color:#5FB4E8; }
+  #hud-stroke-value.serve { color:#FAC775; }
+  #hud-stroke-value.volley { color:#E8834A; }
+</style>
+</head>
+<body>
+
+<h2>Tennis — Ball Machine</h2>
+
+<div style="display:flex; gap:8px; margin-bottom:1rem; flex-shrink:0;" id="controls-row">
+  <button class="preset-btn" id="btn-easy">Easy</button>
+  <button class="preset-btn" id="btn-medium">Medium</button>
+  <button class="preset-btn" id="btn-hard">Hard</button>
+  <button class="preset-btn" id="btn-feed" style="flex:0 0 130px;">Feed ball</button>
+  <button class="preset-btn" id="btn-auto" style="flex:0 0 130px;">Auto-feed: off</button>
+  <button class="preset-btn" id="btn-hand" style="flex:0 0 120px;">Plays: right</button>
+  <button class="preset-btn" id="btn-recenter" style="flex:0 0 130px;">Recenter racket</button>
+  <button class="preset-btn" id="btn-fullscreen" style="flex:0 0 110px;">Fullscreen</button>
+</div>
+
+<div id="court-wrap">
+  <canvas id="court-canvas"></canvas>
+  <div id="hud">
+    <div class="hud-block">
+      <div class="hud-label">Feed location</div>
+      <canvas id="hud-court" width="120" height="150"></canvas>
+    </div>
+    <div class="hud-block">
+      <div class="hud-label">Swing timing</div>
+      <canvas id="hud-timing" width="230" height="56"></canvas>
+      <div id="hud-timing-text">—</div>
+    </div>
+  </div>
+  <div id="hud-stroke">
+    <div class="hud-label">Stroke</div>
+    <div id="hud-stroke-value">—</div>
+  </div>
+</div>
+
+<div id="session-panel">Best shot: <b id="session-best">---</b> &nbsp;|&nbsp; Winners: <b id="session-winners">0</b> &nbsp;|&nbsp; Rally: <b id="session-rally">0</b></div>
+
+<div id="status">Connecting to ws://localhost:8765 ...</div>
+
+<div id="scoreboard" style="margin-top:1rem;">
+  <div id="outcome-label">Ready</div>
+  <div id="speed-readout">---</div>
+  <div id="detail-label">press Feed ball (or spacebar) to start — swing the joy-con to hit</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =========================================================================
+   DIFFICULTY
+   Feed speed in mph and how forgiving the contact window is.
+   ========================================================================= */
+var PRESETS = {
+  easy:   { speed:38, window:260, spinRpm:900,  interval:4200 },
+  medium: { speed:52, window:170, spinRpm:1600, interval:3400 },
+  hard:   { speed:66, window:105, spinRpm:2400, interval:2800 }
+};
+
+/* =========================================================================
+   COURT SCALE — real feet, ITF dimensions.
+   Net sits at z=0. Player baseline z=+39, machine baseline z=-39.
+   ========================================================================= */
+var COURT_LEN_HALF = 39;      // baseline to net
+var SINGLES_HALF_W = 13.5;    // 27ft singles court
+var DOUBLES_HALF_W = 18;      // 36ft doubles court
+var SERVICE_LINE_Z = 21;      // service line distance from net
+var NET_H_CENTER = 3.0;
+var NET_H_POST = 3.5;
+var NET_HALF_W = 21;          // posts 3ft outside the doubles sideline
+var BALL_RADIUS_FT = 0.111;   // ~2.67in diameter
+
+/* Player contact geometry */
+var PLAYER_Z = 37.5;          // stands just inside the baseline
+var CONTACT_HEIGHT_FT = 3.1;  // typical groundstroke contact height
+var REACH_FT = 4.2;           // lateral reach from body center
+var PLAYER_SLIDE_SPEED = 22;  // ft/sec lateral auto-positioning
+
+/* Feed target zones on the player's half — 3 lateral x 2 depth */
+var ZONES = [
+  {id:'dw', col:0, row:0, name:'deuce short',  payoutMult:1.0},
+  {id:'cw', col:1, row:0, name:'center short', payoutMult:0.9},
+  {id:'aw', col:2, row:0, name:'ad short',     payoutMult:1.0},
+  {id:'dd', col:0, row:1, name:'deuce deep',   payoutMult:1.25},
+  {id:'cd', col:1, row:1, name:'center deep',  payoutMult:1.05},
+  {id:'ad', col:2, row:1, name:'ad deep',      payoutMult:1.25}
+];
+
+function zoneTargetPoint(zone){
+  // Lateral: split singles width into thirds, jitter within the cell.
+  var cellW = (SINGLES_HALF_W * 2) / 3;
+  var cx = -SINGLES_HALF_W + cellW * (zone.col + 0.5);
+  var x = cx + (Math.random() - 0.5) * cellW * 0.65;
+  // Depth: short = between service line and midcourt, deep = near baseline.
+  var z = zone.row === 0
+    ? 15 + Math.random() * 8      // bounces ~15-23ft from net
+    : 26 + Math.random() * 8;     // bounces ~26-34ft from net
+  return { x:x, y:0, z:z };
+}
+
+var state = {
+  feeding:false, ballLive:false, feedStartLocal:0,
+  currentZone:ZONES[4], preset:'medium',
+  feedPlan:null, feedTarget:null,
+  idealContactMs:0, autoFeed:false, handedness:'right',
+  playerX:0, targetPlayerX:0,
+  returnFlight:null, returnStartLocal:0,
+  rallyCount:0
+};
+
+var outcomeLabel = document.getElementById('outcome-label');
+var speedReadout = document.getElementById('speed-readout');
+var detailLabel = document.getElementById('detail-label');
+var statusEl = document.getElementById('status');
+var sessionBestEl = document.getElementById('session-best');
+var sessionWinnersEl = document.getElementById('session-winners');
+var sessionRallyEl = document.getElementById('session-rally');
+var strokeValueEl = document.getElementById('hud-stroke-value');
+var btns = { easy:document.getElementById('btn-easy'), medium:document.getElementById('btn-medium'), hard:document.getElementById('btn-hard') };
+
+var sessionBestMph = 0;
+var sessionWinners = 0;
+
+/* =========================================================================
+   PROJECTILE PHYSICS — tennis ball: drag + Magnus, bounce with spin-aware
+   restitution, then roll. Same structure as the derby sim, retuned for a
+   much lighter ball with a far higher drag coefficient.
+   ========================================================================= */
+var GRAVITY = 9.81;
+var AIR_DENSITY = 1.225;
+var BALL_MASS_KG = 0.057;
+var BALL_RADIUS_M = 0.0335;
+var BALL_AREA = Math.PI * BALL_RADIUS_M * BALL_RADIUS_M;
+var DRAG_CD = 0.55;        // tennis balls are fuzzy — much draggier than a baseball
+var COR_COURT = 0.75;      // hard court restitution
+var FRICTION_COURT = 0.68; // horizontal scrub per bounce
+var ROLL_DECEL = 5.0;
+var MIN_BOUNCE_MS = 0.9;
+var DT = 0.006;
+
+var M_PER_FT = 0.3048;
+var FT_PER_M = 3.28084;
+
+/* Simulate a ball from a start point with a velocity vector (mph) plus spin.
+   Returns { pts:[{x,y,z,t}], landing:{x,z}, netted:bool, flightSec } in FEET. */
+function simulateBall(startFt, dirVec, speedMph, spinRpm, spinAxis){
+  var v0 = speedMph * 0.44704;
+  var len = Math.sqrt(dirVec.x*dirVec.x + dirVec.y*dirVec.y + dirVec.z*dirVec.z) || 1;
+  var vx = (dirVec.x/len) * v0, vy = (dirVec.y/len) * v0, vz = (dirVec.z/len) * v0;
+
+  var x = startFt.x * M_PER_FT, y = startFt.y * M_PER_FT, z = startFt.z * M_PER_FT;
+  var pts = [], t = 0;
+  var netted = false, landing = null, crossedNet = false;
+  var bounces = 0, rolling = false;
+
+  // Spin: rad/s. Positive = topspin (Magnus pushes the ball down).
+  var omega = (spinRpm || 0) * 2 * Math.PI / 60;
+  var axis = spinAxis || {x:1, y:0, z:0};
+  var aLen = Math.sqrt(axis.x*axis.x + axis.y*axis.y + axis.z*axis.z) || 1;
+  axis = {x:axis.x/aLen, y:axis.y/aLen, z:axis.z/aLen};
+
+  for (var step = 0; step < 3000; step++){
+    var speed = Math.sqrt(vx*vx + vy*vy + vz*vz);
+    if (speed < 0.05 && (rolling || y <= BALL_RADIUS_FT*M_PER_FT + 0.001)) break;
+
+    if (!rolling){
+      // Drag
+      var dragMag = 0.5 * AIR_DENSITY * DRAG_CD * BALL_AREA * speed * speed / BALL_MASS_KG;
+      var ax = -dragMag * (vx/speed), ay = -dragMag * (vy/speed), az = -dragMag * (vz/speed);
+
+      // Magnus: F = S * (omega x v). Cross product of spin axis and velocity.
+      var S = 0.5 * AIR_DENSITY * BALL_AREA * BALL_RADIUS_M * 0.28;
+      var wx = axis.x * omega, wy = axis.y * omega, wz = axis.z * omega;
+      var mx = (wy*vz - wz*vy), my = (wz*vx - wx*vz), mz = (wx*vy - wy*vx);
+      ax += S * mx / BALL_MASS_KG;
+      ay += S * my / BALL_MASS_KG;
+      az += S * mz / BALL_MASS_KG;
+
+      ay -= GRAVITY;
+
+      vx += ax * DT; vy += ay * DT; vz += az * DT;
+    } else {
+      var hs = Math.sqrt(vx*vx + vz*vz);
+      if (hs > 0.01){
+        var dec = Math.min(hs, ROLL_DECEL * DT);
+        vx -= dec * (vx/hs); vz -= dec * (vz/hs);
+      }
+      vy = 0;
+    }
+
+    x += vx * DT; y += vy * DT; z += vz * DT;
+    t += DT;
+
+    var xFt = x * FT_PER_M, yFt = y * FT_PER_M, zFt = z * FT_PER_M;
+
+    // Net collision: plane at z=0, height tapers from post to center.
+    if (!crossedNet && pts.length > 0){
+      var prevZ = pts[pts.length-1].z;
+      if ((prevZ > 0 && zFt <= 0) || (prevZ < 0 && zFt >= 0)){
+        var netH = netHeightAt(xFt);
+        if (yFt < netH && Math.abs(xFt) < NET_HALF_W){
+          netted = true;
+          pts.push({x:xFt, y:yFt, z:0, t:t});
+          break;
+        }
+        crossedNet = true;
+      }
+    }
+
+    // Ground
+    var groundY = BALL_RADIUS_FT;
+    if (yFt <= groundY){
+      if (!landing) landing = {x:xFt, z:zFt, t:t};
+      y = groundY * M_PER_FT;
+      bounces++;
+      if (Math.abs(vy) < MIN_BOUNCE_MS || bounces > 6){
+        rolling = true; vy = 0;
+      } else {
+        vy = -vy * COR_COURT;
+        // Topspin kicks the ball forward off the bounce, slice keeps it low/skiddy.
+        var spinKick = (omega > 0) ? 1.06 : 0.94;
+        vx *= FRICTION_COURT * spinKick;
+        vz *= FRICTION_COURT * spinKick;
+        omega *= 0.6;
+      }
+      yFt = groundY;
+    }
+
+    pts.push({x:xFt, y:yFt, z:zFt, t:t});
+    if (t > 8) break;
+  }
+
+  return { pts:pts, landing:landing, netted:netted, flightSec:t };
+}
+
+function netHeightAt(xFt){
+  var tt = Math.min(1, Math.abs(xFt) / NET_HALF_W);
+  return NET_H_CENTER + (NET_H_POST - NET_H_CENTER) * tt;
+}
+
+/* Solve the ball machine's launch vector so the feed lands on the target.
+   Iteratively corrects elevation like the derby pitch solver. */
+function planFeed(target, speedMph, spinRpm){
+  var start = { x:0, y:3.2, z:-COURT_LEN_HALF + 2 };
+  var dx = target.x - start.x, dz = target.z - start.z;
+  var horiz = Math.sqrt(dx*dx + dz*dz);
+  var elev = 14; // starting guess, degrees
+
+  var plan = null;
+  for (var i = 0; i < 14; i++){
+    var rad = elev * Math.PI / 180;
+    var dir = { x: dx/horiz * Math.cos(rad), y: Math.sin(rad), z: dz/horiz * Math.cos(rad) };
+    plan = simulateBall(start, dir, speedMph, spinRpm, {x:1, y:0, z:0});
+    if (!plan.landing) { elev += 2; continue; }
+    var landedDist = Math.sqrt(Math.pow(plan.landing.x - start.x, 2) + Math.pow(plan.landing.z - start.z, 2));
+    var err = horiz - landedDist;
+    if (Math.abs(err) < 0.6) break;
+    elev += err * 0.16;
+    elev = Math.max(4, Math.min(38, elev));
+  }
+  plan.start = start;
+  plan.elev = elev;
+  return plan;
+}
+
+/* Where is the ball at time t along a flight? */
+function ballPositionAt(flight, tSec){
+  var pts = flight.pts;
+  if (!pts.length) return null;
+  if (tSec <= 0) return pts[0];
+  if (tSec >= pts[pts.length-1].t) return pts[pts.length-1];
+  var idx = Math.min(pts.length-1, Math.floor(tSec / DT));
+  return pts[idx];
+}
+
+/* Find the moment the feed reaches the player's contact zone — that's the
+   ideal swing time. Looks for when the ball crosses PLAYER_Z at a
+   reachable height, preferring the post-bounce rise for groundstrokes. */
+function findContactMoment(flight){
+  var pts = flight.pts;
+  for (var i = 1; i < pts.length; i++){
+    if (pts[i-1].z < PLAYER_Z && pts[i].z >= PLAYER_Z){
+      return { t:pts[i].t, x:pts[i].x, y:pts[i].y, z:pts[i].z };
+    }
+  }
+  // Ball never got that deep (short feed) — use its apex after the bounce.
+  var best = null;
+  for (var j = 0; j < pts.length; j++){
+    if (pts[j].z > 10 && (!best || pts[j].z > best.z)) best = pts[j];
+  }
+  return best ? { t:best.t, x:best.x, y:best.y, z:best.z } : null;
+}
+
+/* =========================================================================
+   THREE.JS SCENE
+   ========================================================================= */
+var canvas = document.getElementById('court-canvas');
+var renderer = new THREE.WebGLRenderer({ canvas:canvas, antialias:true, alpha:false });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8FC3E8);
+scene.fog = new THREE.Fog(0xB0D2E8, 180, 520);
+
+var camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1500);
+var PLAYER_CAM_HEIGHT = 5.4;
+camera.position.set(0, PLAYER_CAM_HEIGHT, PLAYER_Z + 6);
+var currentLook = new THREE.Vector3(0, 2.2, -20);
+camera.lookAt(currentLook);
+
+function resizeRenderer(){
+  var w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+
+/* --- Sky --- */
+var skyCanvas = document.createElement('canvas');
+skyCanvas.width = 8; skyCanvas.height = 128;
+var sctx = skyCanvas.getContext('2d');
+var sgrad = sctx.createLinearGradient(0, 0, 0, 128);
+sgrad.addColorStop(0, '#4E8FC4');
+sgrad.addColorStop(0.55, '#93C4E6');
+sgrad.addColorStop(1, '#D3E5F0');
+sctx.fillStyle = sgrad; sctx.fillRect(0, 0, 8, 128);
+var skyTex = new THREE.CanvasTexture(skyCanvas);
+var sky = new THREE.Mesh(
+  new THREE.SphereGeometry(900, 32, 16),
+  new THREE.MeshBasicMaterial({ map:skyTex, side:THREE.BackSide, fog:false, depthWrite:false })
+);
+scene.add(sky);
+
+/* --- Lights --- */
+scene.add(new THREE.HemisphereLight(0xA8CCE4, 0x3E5A46, 0.5));
+var sun = new THREE.DirectionalLight(0xFFF3DA, 1.5);
+sun.position.set(-70, 130, -60);
+sun.castShadow = true;
+sun.shadow.mapSize.width = 2048;
+sun.shadow.mapSize.height = 2048;
+sun.shadow.camera.near = 20;
+sun.shadow.camera.far = 400;
+sun.shadow.camera.left = -90;
+sun.shadow.camera.right = 90;
+sun.shadow.camera.top = 90;
+sun.shadow.camera.bottom = -90;
+sun.shadow.bias = -0.0008;
+scene.add(sun);
+scene.add(sun.target);
+
+/* --- Court surface textures --- */
+function makeCourtTexture(baseHex, speckHex){
+  var c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  var g = c.getContext('2d');
+  g.fillStyle = baseHex; g.fillRect(0, 0, 256, 256);
+  for (var i = 0; i < 4200; i++){
+    g.fillStyle = speckHex;
+    g.globalAlpha = 0.03 + Math.random() * 0.07;
+    g.fillRect(Math.random()*256, Math.random()*256, 1.6, 1.6);
+  }
+  g.globalAlpha = 1;
+  var tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+var innerTex = makeCourtTexture('#2B6C9E', '#8FC8E8');  // classic hard-court blue
+var outerTex = makeCourtTexture('#2E7D4F', '#9FD6A8');  // surround green
+innerTex.repeat.set(6, 12);
+outerTex.repeat.set(14, 20);
+
+/* Outer surround apron */
+var apron = new THREE.Mesh(
+  new THREE.PlaneGeometry(140, 220),
+  new THREE.MeshStandardMaterial({ map:outerTex, roughness:0.96, metalness:0 })
+);
+apron.rotation.x = -Math.PI / 2;
+apron.position.y = -0.02;
+apron.receiveShadow = true;
+scene.add(apron);
+
+/* Inner playing rectangle (doubles court + a small run-off) */
+var innerCourt = new THREE.Mesh(
+  new THREE.PlaneGeometry(DOUBLES_HALF_W*2 + 18, COURT_LEN_HALF*2 + 42),
+  new THREE.MeshStandardMaterial({ map:innerTex, roughness:0.94, metalness:0 })
+);
+innerCourt.rotation.x = -Math.PI / 2;
+innerCourt.position.y = 0;
+innerCourt.receiveShadow = true;
+scene.add(innerCourt);
+
+/* --- Court lines --- */
+var lineMat = new THREE.MeshBasicMaterial({ color:0xF2F6F8 });
+function addLine(x, z, w, l){
+  var m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), lineMat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, 0.012, z);
+  scene.add(m);
+  return m;
+}
+var LW = 0.33; // 4in lines
+
+// Baselines
+addLine(0, COURT_LEN_HALF, DOUBLES_HALF_W*2, LW);
+addLine(0, -COURT_LEN_HALF, DOUBLES_HALF_W*2, LW);
+// Doubles sidelines
+addLine(-DOUBLES_HALF_W, 0, LW, COURT_LEN_HALF*2);
+addLine(DOUBLES_HALF_W, 0, LW, COURT_LEN_HALF*2);
+// Singles sidelines
+addLine(-SINGLES_HALF_W, 0, LW, COURT_LEN_HALF*2);
+addLine(SINGLES_HALF_W, 0, LW, COURT_LEN_HALF*2);
+// Service lines
+addLine(0, SERVICE_LINE_Z, SINGLES_HALF_W*2, LW);
+addLine(0, -SERVICE_LINE_Z, SINGLES_HALF_W*2, LW);
+// Center service line
+addLine(0, 0, LW, SERVICE_LINE_Z*2);
+// Center marks on baselines
+addLine(0, COURT_LEN_HALF - 0.5, LW, 1.0);
+addLine(0, -COURT_LEN_HALF + 0.5, LW, 1.0);
+
+/* --- Net --- */
+var netGroup = new THREE.Group();
+var netCanvas = document.createElement('canvas');
+netCanvas.width = 128; netCanvas.height = 128;
+var nctx = netCanvas.getContext('2d');
+nctx.clearRect(0, 0, 128, 128);
+nctx.strokeStyle = 'rgba(20,26,30,0.85)';
+nctx.lineWidth = 2;
+for (var i = 0; i <= 128; i += 8){
+  nctx.beginPath(); nctx.moveTo(i, 0); nctx.lineTo(i, 128); nctx.stroke();
+  nctx.beginPath(); nctx.moveTo(0, i); nctx.lineTo(128, i); nctx.stroke();
+}
+var netTex = new THREE.CanvasTexture(netCanvas);
+netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
+netTex.repeat.set(42, 4);
+
+var netMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(NET_HALF_W*2, NET_H_POST, 32, 1),
+  new THREE.MeshBasicMaterial({ map:netTex, transparent:true, side:THREE.DoubleSide, alphaTest:0.15 })
+);
+// Sag the net toward the center by shifting vertices down proportionally.
+var npos = netMesh.geometry.attributes.position;
+for (var vi = 0; vi < npos.count; vi++){
+  var vx = npos.getX(vi), vy = npos.getY(vi);
+  var sag = (NET_H_POST - netHeightAt(vx));
+  if (vy > 0) npos.setY(vi, vy - sag);
+}
+npos.needsUpdate = true;
+netMesh.position.set(0, NET_H_POST/2, 0);
+netGroup.add(netMesh);
+
+// White net band along the top
+var bandGeo = new THREE.PlaneGeometry(NET_HALF_W*2, 0.42, 32, 1);
+var bpos = bandGeo.attributes.position;
+for (var bi = 0; bi < bpos.count; bi++){
+  var bx = bpos.getX(bi);
+  bpos.setY(bi, bpos.getY(bi) + netHeightAt(bx) - 0.21);
+}
+bpos.needsUpdate = true;
+var band = new THREE.Mesh(bandGeo, new THREE.MeshStandardMaterial({ color:0xF4F7F8, roughness:0.8, side:THREE.DoubleSide }));
+band.position.set(0, 0, 0);
+netGroup.add(band);
+
+// Posts
+var postMat = new THREE.MeshStandardMaterial({ color:0x2A3238, roughness:0.6, metalness:0.3 });
+[-NET_HALF_W, NET_HALF_W].forEach(function(px){
+  var post = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, NET_H_POST + 0.4, 12), postMat);
+  post.position.set(px, (NET_H_POST + 0.4)/2, 0);
+  post.castShadow = true;
+  netGroup.add(post);
+});
+scene.add(netGroup);
+
+/* --- Ball machine --- */
+var machine = new THREE.Group();
+var machBody = new THREE.Mesh(
+  new THREE.BoxGeometry(2.2, 2.4, 1.8),
+  new THREE.MeshStandardMaterial({ color:0x1E2A32, roughness:0.7, metalness:0.15 })
+);
+machBody.position.y = 1.5;
+machBody.castShadow = true;
+machine.add(machBody);
+var machBarrel = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.55, 0.55, 1.2, 16),
+  new THREE.MeshStandardMaterial({ color:0x111A20, roughness:0.5, metalness:0.4 })
+);
+machBarrel.rotation.x = Math.PI / 2 - 0.24;
+machBarrel.position.set(0, 2.6, 0.5);
+machine.add(machBarrel);
+var machHopper = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.3, 0.9, 1.1, 16),
+  new THREE.MeshStandardMaterial({ color:0x24323A, roughness:0.8 })
+);
+machHopper.position.y = 3.3;
+machine.add(machHopper);
+var machLegs = new THREE.Mesh(
+  new THREE.BoxGeometry(2.4, 0.3, 2.0),
+  new THREE.MeshStandardMaterial({ color:0x161E24, roughness:0.8 })
+);
+machLegs.position.y = 0.18;
+machine.add(machLegs);
+machine.position.set(0, 0, -COURT_LEN_HALF + 2);
+scene.add(machine);
+
+/* --- Fence / backdrop --- */
+var fenceCanvas = document.createElement('canvas');
+fenceCanvas.width = 64; fenceCanvas.height = 64;
+var fctx = fenceCanvas.getContext('2d');
+fctx.strokeStyle = 'rgba(30,40,36,0.55)';
+fctx.lineWidth = 1.4;
+for (var fi = 0; fi <= 64; fi += 6){
+  fctx.beginPath(); fctx.moveTo(fi, 0); fctx.lineTo(fi, 64); fctx.stroke();
+  fctx.beginPath(); fctx.moveTo(0, fi); fctx.lineTo(64, fi); fctx.stroke();
+}
+var fenceTex = new THREE.CanvasTexture(fenceCanvas);
+fenceTex.wrapS = fenceTex.wrapT = THREE.RepeatWrapping;
+var fenceMat = new THREE.MeshBasicMaterial({ map:fenceTex, transparent:true, side:THREE.DoubleSide, alphaTest:0.1 });
+
+function addFence(w, h, x, y, z, rotY){
+  fenceTex.repeat.set(w/4, h/4);
+  var f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), fenceMat.clone());
+  f.material.map = fenceTex.clone();
+  f.material.map.wrapS = f.material.map.wrapT = THREE.RepeatWrapping;
+  f.material.map.repeat.set(w/4, h/4);
+  f.material.map.needsUpdate = true;
+  f.position.set(x, y, z);
+  f.rotation.y = rotY;
+  scene.add(f);
+}
+addFence(120, 12, 0, 6, -COURT_LEN_HALF - 21, 0);
+addFence(120, 12, 0, 6, COURT_LEN_HALF + 21, 0);
+addFence(120, 12, -60, 6, 0, Math.PI/2);
+addFence(120, 12, 60, 6, 0, Math.PI/2);
+
+/* --- Ball --- */
+var ballMat = new THREE.MeshStandardMaterial({ color:0xD8E63A, roughness:0.85, emissive:0x1A2000, emissiveIntensity:0.3 });
+var ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS_FT, 18, 14), ballMat);
+ball.castShadow = true;
+ball.visible = false;
+scene.add(ball);
+
+// Simple contact-shadow blob under the ball so height reads clearly.
+var ballShadow = new THREE.Mesh(
+  new THREE.CircleGeometry(BALL_RADIUS_FT * 1.6, 16),
+  new THREE.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:0.28 })
+);
+ballShadow.rotation.x = -Math.PI / 2;
+ballShadow.visible = false;
+scene.add(ballShadow);
+
+/* --- Player racket (first-person) --- */
+var racketGroup = new THREE.Group();
+var frameMat = new THREE.MeshStandardMaterial({ color:0x14181C, roughness:0.45, metalness:0.5 });
+var stringMat = new THREE.MeshBasicMaterial({ color:0xE8EEF0, transparent:true, opacity:0.34, side:THREE.DoubleSide });
+
+var head = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.055, 10, 32), frameMat);
+head.scale.set(1, 1.28, 1);
+racketGroup.add(head);
+var strings = new THREE.Mesh(new THREE.CircleGeometry(0.53, 24), stringMat);
+strings.scale.set(1, 1.28, 1);
+racketGroup.add(strings);
+var throatL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.06), frameMat);
+throatL.position.set(-0.22, -0.78, 0);
+throatL.rotation.z = 0.32;
+racketGroup.add(throatL);
+var throatR = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.06), frameMat);
+throatR.position.set(0.22, -0.78, 0);
+throatR.rotation.z = -0.32;
+racketGroup.add(throatR);
+var handle = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.85, 10),
+  new THREE.MeshStandardMaterial({ color:0x2A2A2A, roughness:0.95 }));
+handle.position.y = -1.35;
+racketGroup.add(handle);
+
+racketGroup.position.set(1.4, 3.0, PLAYER_Z - 1.2);
+racketGroup.castShadow = true;
+scene.add(racketGroup);
+
+/* Player marker on court (so you can see auto-positioning) */
+var playerMarker = new THREE.Mesh(
+  new THREE.RingGeometry(0.9, 1.25, 24),
+  new THREE.MeshBasicMaterial({ color:0xC6F04A, transparent:true, opacity:0.42, side:THREE.DoubleSide })
+);
+playerMarker.rotation.x = -Math.PI / 2;
+playerMarker.position.set(0, 0.02, PLAYER_Z);
+scene.add(playerMarker);
+
+/* Target zone highlight where the feed will land */
+var zoneMarker = new THREE.Mesh(
+  new THREE.RingGeometry(1.0, 1.5, 24),
+  new THREE.MeshBasicMaterial({ color:0xFAC775, transparent:true, opacity:0.0, side:THREE.DoubleSide })
+);
+zoneMarker.rotation.x = -Math.PI / 2;
+zoneMarker.position.y = 0.02;
+scene.add(zoneMarker);
+
+/* =========================================================================
+   HUD — court map + swing timing
+   ========================================================================= */
+var hudCourt = document.getElementById('hud-court');
+var hudCourtCtx = hudCourt.getContext('2d');
+var hudTiming = document.getElementById('hud-timing');
+var hudTimingCtx = hudTiming.getContext('2d');
+var hudTimingText = document.getElementById('hud-timing-text');
+
+function drawHudCourt(target, landing){
+  var w = hudCourt.width, h = hudCourt.height;
+  var ctx = hudCourtCtx;
+  ctx.clearRect(0, 0, w, h);
+
+  // Court rect: draw only the player's half, net at top.
+  var pad = 10;
+  var cw = w - pad*2, ch = h - pad*2;
+  ctx.fillStyle = '#1D4A6B';
+  ctx.fillRect(pad, pad, cw, ch);
+  ctx.strokeStyle = '#E8F0F4';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(pad, pad, cw, ch);
+
+  // Service line (21ft of 39ft depth from net)
+  var slY = pad + ch * (SERVICE_LINE_Z / COURT_LEN_HALF);
+  ctx.beginPath(); ctx.moveTo(pad, slY); ctx.lineTo(pad+cw, slY); ctx.stroke();
+  // Center service line
+  ctx.beginPath(); ctx.moveTo(pad+cw/2, pad); ctx.lineTo(pad+cw/2, slY); ctx.stroke();
+
+  function toXY(pt){
+    return {
+      px: pad + cw * ((pt.x + SINGLES_HALF_W) / (SINGLES_HALF_W*2)),
+      py: pad + ch * (pt.z / COURT_LEN_HALF)
+    };
+  }
+
+  if (target){
+    var t = toXY(target);
+    ctx.strokeStyle = '#FAC775';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(t.px, t.py, 5, 0, Math.PI*2); ctx.stroke();
+  }
+  if (landing){
+    var l = toXY(landing);
+    ctx.fillStyle = '#C6F04A';
+    ctx.beginPath(); ctx.arc(l.px, l.py, 3.5, 0, Math.PI*2); ctx.fill();
+  }
+
+  // Player position marker on the baseline
+  var ppx = pad + cw * ((state.playerX + SINGLES_HALF_W) / (SINGLES_HALF_W*2));
+  ctx.fillStyle = '#5FB4E8';
+  ctx.fillRect(ppx - 4, pad + ch - 4, 8, 4);
+}
+
+function drawHudTiming(errMs, windowMs){
+  var w = hudTiming.width, h = hudTiming.height;
+  var ctx = hudTimingCtx;
+  ctx.clearRect(0, 0, w, h);
+
+  var cx = w/2, barY = h/2;
+  var scaleMs = Math.max(windowMs * 2.2, 200);
+
+  // Track
+  ctx.fillStyle = '#16232B';
+  ctx.fillRect(8, barY - 7, w - 16, 14);
+  // Good window
+  var halfPx = (windowMs / scaleMs) * (w/2 - 8);
+  ctx.fillStyle = 'rgba(125,194,66,0.35)';
+  ctx.fillRect(cx - halfPx, barY - 7, halfPx*2, 14);
+  // Center line
+  ctx.strokeStyle = '#C6F04A';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(cx, barY - 10); ctx.lineTo(cx, barY + 10); ctx.stroke();
+
+  if (errMs !== null && errMs !== undefined){
+    var px = cx + (errMs / scaleMs) * (w/2 - 8);
+    px = Math.max(8, Math.min(w - 8, px));
+    ctx.fillStyle = Math.abs(errMs) <= windowMs ? '#C6F04A' : '#E8834A';
+    ctx.beginPath();
+    ctx.moveTo(px, barY - 12); ctx.lineTo(px + 5, barY - 20); ctx.lineTo(px - 5, barY - 20);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // Labels
+  ctx.fillStyle = '#5B7280';
+  ctx.font = '9px Oswald';
+  ctx.textAlign = 'left'; ctx.fillText('EARLY', 8, h - 3);
+  ctx.textAlign = 'right'; ctx.fillText('LATE', w - 8, h - 3);
+}
+
+drawHudCourt(null, null);
+drawHudTiming(null, PRESETS.medium.window);
+
+/* =========================================================================
+   SWING DETECTION — ported from the test UI. Server streams raw IMU;
+   all classification happens here.
+   ========================================================================= */
+var GYRO_ONSET_THRESHOLD = 450;
+var ONSET_SAMPLES_TO_CONFIRM = 3;
+var GYRO_REST_THRESHOLD = 60;
+var REST_SAMPLES_TO_CONFIRM = 15;
+var VOLLEY_MAX_DURATION_MS = 200;
+var SERVE_MIN_VERTICAL_ACCEL = 1.4;
+var MAX_SWING_MS = 1200;
+
+var swingState = 'idle';
+var restStreak = 0, onsetStreak = 0;
+var onsetBuffer = [], motionSamples = [];
+var motionStartTime = null;
+var contactFired = false;
+var peakAccelMag = 0, samplesSincePeak = 0;
+
+function gyroMagnitude(s){ var g = s.gyro; return Math.sqrt(g[0]*g[0] + g[1]*g[1] + g[2]*g[2]); }
+function accelMagnitude(s){ var a = s.accel; return Math.sqrt(a[0]*a[0] + a[1]*a[1] + a[2]*a[2]); }
+
+function classifyStroke(samples){
+  var earlyCount = Math.max(1, Math.floor(samples.length * 0.25));
+  var early = samples.slice(0, earlyCount);
+  var avgAccelZ = early.reduce(function(s, x){ return s + x.accel[2]; }, 0) / early.length;
+
+  var duration = samples[samples.length-1].t - samples[0].t;
+  var peakGyro = Math.max.apply(null, samples.map(gyroMagnitude));
+
+  if (duration * 1000 < VOLLEY_MAX_DURATION_MS && peakGyro < 400){
+    return { type:'volley', duration:duration, peakGyro:peakGyro };
+  }
+  if (avgAccelZ > SERVE_MIN_VERTICAL_ACCEL){
+    return { type:'serve', duration:duration, peakGyro:peakGyro };
+  }
+  var initialGz = early.reduce(function(s, x){ return s + x.gyro[2]; }, 0) / early.length;
+  var type = initialGz >= 0 ? 'backhand' : 'forehand';
+  if (state.handedness === 'left') type = (type === 'forehand') ? 'backhand' : 'forehand';
+  return { type:type, duration:duration, peakGyro:peakGyro };
+}
+
+function handleImuSample(sample){
+  var mag = gyroMagnitude(sample);
+
+  if (swingState === 'idle'){
+    if (mag > GYRO_ONSET_THRESHOLD){ onsetStreak++; onsetBuffer.push(sample); }
+    else { onsetStreak = 0; onsetBuffer = []; }
+
+    if (onsetStreak >= ONSET_SAMPLES_TO_CONFIRM){
+      swingState = 'motion';
+      motionSamples = onsetBuffer.slice();
+      motionStartTime = motionSamples[0].t;
+      onsetStreak = 0; onsetBuffer = [];
+      contactFired = false; peakAccelMag = 0; samplesSincePeak = 0;
+      racketSwingStart = performance.now();
+    }
+  } else if (swingState === 'motion'){
+    motionSamples.push(sample);
+
+    // Contact fires at peak accel — the moment the racket would meet the ball.
+    if (!contactFired){
+      var aMag = accelMagnitude(sample);
+      if (aMag > peakAccelMag){ peakAccelMag = aMag; samplesSincePeak = 0; }
+      else {
+        samplesSincePeak++;
+        if (samplesSincePeak >= 2 && peakAccelMag > 2.0){
+          contactFired = true;
+          // Classify off what we have so far so the shot knows its stroke type.
+          var earlyGuess = classifyStroke(motionSamples);
+          resolveContact(earlyGuess, peakAccelMag);
+        }
+      }
+    }
+
+    var elapsed = sample.t - motionStartTime;
+    if (mag < GYRO_REST_THRESHOLD) restStreak++; else restStreak = 0;
+
+    if (restStreak >= REST_SAMPLES_TO_CONFIRM || elapsed * 1000 > MAX_SWING_MS){
+      swingState = 'idle';
+      restStreak = 0;
+      motionSamples = [];
+    }
+  }
+}
+
+/* =========================================================================
+   CONTACT RESOLUTION — did the swing meet the ball, and what shot results?
+   ========================================================================= */
+function resolveContact(stroke, peakAccel){
+  strokeValueEl.textContent = stroke.type.toUpperCase();
+  strokeValueEl.className = stroke.type;
+
+  if (!state.ballLive || !state.feedPlan){
+    outcomeLabel.textContent = 'No ball';
+    detailLabel.textContent = 'swing registered with no live feed';
+    sendRumble('mishit', 80);
+    return;
+  }
+
+  var nowMs = performance.now();
+  var swingAtMs = nowMs - state.feedStartLocal;
+  var errMs = swingAtMs - state.idealContactMs;   // + = late, - = early
+  var windowMs = PRESETS[state.preset].window;
+
+  drawHudTiming(errMs, windowMs);
+
+  var absErr = Math.abs(errMs);
+  var contact = state.contactMoment;
+
+  // Lateral reach check — did the player actually get there?
+  var lateralMiss = contact ? Math.abs(contact.x - state.playerX) : 99;
+
+  if (absErr > windowMs * 2.4 || lateralMiss > REACH_FT){
+    hudTimingText.textContent = lateralMiss > REACH_FT ? 'OUT OF REACH' : (errMs > 0 ? 'WAY LATE' : 'WAY EARLY');
+    outcomeLabel.textContent = 'Whiff';
+    speedReadout.textContent = '---';
+    detailLabel.textContent = lateralMiss > REACH_FT
+      ? 'ball was ' + lateralMiss.toFixed(1) + 'ft away — couldn\'t reach it'
+      : 'swing missed by ' + absErr.toFixed(0) + 'ms';
+    sendRumble('mishit', 90);
+    state.rallyCount = 0;
+    sessionRallyEl.textContent = '0';
+    endPoint(1400);
+    return;
+  }
+
+  // Quality: 1.0 at perfect timing, falling off toward the window edge.
+  var timingQuality = Math.max(0, 1 - (absErr / (windowMs * 2.4)));
+  var cleanHit = absErr <= windowMs;
+
+  hudTimingText.textContent = cleanHit
+    ? (absErr < windowMs * 0.35 ? 'PURE' : (errMs > 0 ? 'SLIGHTLY LATE' : 'SLIGHTLY EARLY'))
+    : (errMs > 0 ? 'LATE' : 'EARLY');
+
+  // Swing power from the IMU peak, blended with timing quality.
+  var swingPower = Math.min(1, Math.max(0.25, (peakAccel - 2.0) / 6.0));
+  var baseSpeed = stroke.type === 'volley' ? 42 : (stroke.type === 'serve' ? 92 : 68);
+  var exitMph = baseSpeed * (0.45 + 0.55 * swingPower) * (0.62 + 0.38 * timingQuality);
+
+  // Direction: timing error steers the ball. Late = pushed to the off side,
+  // early = pulled. Mirrors how real contact timing changes the racket face.
+  var sprayDeg = (errMs / windowMs) * 16 * (stroke.type === 'backhand' ? -1 : 1);
+  if (state.handedness === 'left') sprayDeg *= -1;
+
+  // Launch angle + spin by stroke type.
+  var launchDeg, spinRpm;
+  if (stroke.type === 'volley'){ launchDeg = 4 + timingQuality * 4; spinRpm = -600; }
+  else if (stroke.type === 'serve'){ launchDeg = -4 + timingQuality * 3; spinRpm = 1800; }
+  else { launchDeg = 12 + timingQuality * 8; spinRpm = 1200 + swingPower * 1800; }
+
+  var sprayRad = sprayDeg * Math.PI / 180;
+  var launchRad = launchDeg * Math.PI / 180;
+  var dir = {
+    x: Math.sin(sprayRad) * Math.cos(launchRad),
+    y: Math.sin(launchRad),
+    z: -Math.cos(sprayRad) * Math.cos(launchRad)   // toward the far court
+  };
+
+  var contactPt = {
+    x: state.playerX + (contact ? (contact.x - state.playerX) * 0.5 : 0),
+    y: CONTACT_HEIGHT_FT,
+    z: PLAYER_Z - 1.0
+  };
+
+  var flight = simulateBall(contactPt, dir, exitMph, spinRpm, {x:1, y:0, z:0});
+
+  state.returnFlight = flight;
+  state.returnStartLocal = performance.now();
+  state.ballLive = false;
+  state.feeding = false;
+
+  // Outcome
+  var outcome, detail;
+  if (flight.netted){
+    outcome = 'Into the net';
+    detail = stroke.type + ' — ' + (errMs > 0 ? 'late' : 'early') + ' by ' + absErr.toFixed(0) + 'ms';
+    state.rallyCount = 0;
+  } else if (!flight.landing){
+    outcome = 'Long';
+    detail = stroke.type + ' — sailed past the baseline';
+    state.rallyCount = 0;
+  } else {
+    var lx = Math.abs(flight.landing.x), lz = flight.landing.z;
+    var inCourt = lx <= SINGLES_HALF_W && lz <= -0.5 && lz >= -COURT_LEN_HALF;
+    if (inCourt){
+      var depth = Math.abs(lz);
+      outcome = depth > 30 ? 'Winner — deep' : (depth > 18 ? 'In play' : 'Short');
+      if (depth > 30) { sessionWinners++; sessionWinnersEl.textContent = sessionWinners; }
+      detail = stroke.type + ' — landed ' + depth.toFixed(0) + 'ft from net, ' + lx.toFixed(1) + 'ft off center';
+      state.rallyCount++;
+    } else {
+      outcome = lx > SINGLES_HALF_W ? 'Wide' : 'Long';
+      detail = stroke.type + ' — missed by ' + (lx > SINGLES_HALF_W ? (lx - SINGLES_HALF_W).toFixed(1) + 'ft wide' : (Math.abs(lz) - COURT_LEN_HALF).toFixed(1) + 'ft long');
+      state.rallyCount = 0;
+    }
+    drawHudCourt(state.feedTarget, null);
+  }
+
+  outcomeLabel.textContent = outcome;
+  speedReadout.textContent = exitMph.toFixed(0) + ' MPH';
+  detailLabel.textContent = detail;
+  sessionRallyEl.textContent = state.rallyCount;
+
+  if (exitMph > sessionBestMph){
+    sessionBestMph = exitMph;
+    sessionBestEl.textContent = exitMph.toFixed(0) + ' mph';
+  }
+
+  // Rumble scaled to the actual shot: exit velo drives amplitude/length,
+  // timing quality drives how sharp vs. dull it reads.
+  var rumblePower = Math.max(0, Math.min(1, (exitMph - 25) / 70));
+  sendScaledRumble(rumblePower, timingQuality);
+
+  endPoint(Math.max(1600, flight.flightSec * 1000 + 700));
+}
+
+function endPoint(delayMs){
+  if (state.autoFeed){
+    setTimeout(function(){
+      if (state.autoFeed) feedBall();
+    }, delayMs);
+  }
+}
+
+/* =========================================================================
+   FEEDING
+   ========================================================================= */
+function feedBall(){
+  if (state.feeding || state.ballLive) return;
+
+  var preset = PRESETS[state.preset];
+  state.currentZone = ZONES[Math.floor(Math.random() * ZONES.length)];
+  state.feedTarget = zoneTargetPoint(state.currentZone);
+  state.feedPlan = planFeed(state.feedTarget, preset.speed, preset.spinRpm);
+
+  var contact = findContactMoment(state.feedPlan);
+  state.contactMoment = contact;
+  state.idealContactMs = contact ? contact.t * 1000 : 900;
+
+  // Auto-position the player toward where the ball is heading. Later this is
+  // exactly what webcam tracking would drive instead.
+  state.targetPlayerX = contact ? Math.max(-SINGLES_HALF_W, Math.min(SINGLES_HALF_W, contact.x)) : 0;
+
+  state.feeding = true;
+  state.ballLive = true;
+  state.feedStartLocal = performance.now();
+  state.returnFlight = null;
+
+  ball.visible = true;
+  ballShadow.visible = true;
+
+  zoneMarker.position.set(state.feedTarget.x, 0.02, state.feedTarget.z);
+  zoneMarker.material.opacity = 0.5;
+
+  outcomeLabel.textContent = 'Incoming';
+  speedReadout.textContent = preset.speed + ' MPH';
+  detailLabel.textContent = state.currentZone.name + ' feed — swing when it arrives';
+  strokeValueEl.textContent = '—';
+  strokeValueEl.className = '';
+  hudTimingText.textContent = '—';
+  drawHudTiming(null, preset.window);
+  drawHudCourt(state.feedTarget, null);
+}
+
+/* =========================================================================
+   RENDER LOOP
+   ========================================================================= */
+var racketSwingStart = 0;
+var RACKET_SWING_MS = 420;
+var lastFrame = performance.now();
+
+function animate(){
+  requestAnimationFrame(animate);
+  resizeRenderer();
+
+  var now = performance.now();
+  var dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  // Player auto-slide toward the intercept point
+  var dx = state.targetPlayerX - state.playerX;
+  if (Math.abs(dx) > 0.05){
+    var step = Math.sign(dx) * Math.min(Math.abs(dx), PLAYER_SLIDE_SPEED * dt);
+    state.playerX += step;
+  }
+  playerMarker.position.x = state.playerX;
+  camera.position.x = state.playerX;
+
+  // Incoming feed
+  if (state.ballLive && state.feedPlan){
+    var elapsed = (now - state.feedStartLocal) / 1000;
+    var p = ballPositionAt(state.feedPlan, elapsed);
+    if (p){
+      ball.position.set(p.x, p.y, p.z);
+      ballShadow.position.set(p.x, 0.03, p.z);
+      var hScale = Math.max(0.35, 1 - p.y / 14);
+      ballShadow.scale.set(hScale, hScale, hScale);
+      ballShadow.material.opacity = 0.3 * hScale;
+    }
+    // Ball got past the player without contact
+    if (elapsed * 1000 > state.idealContactMs + PRESETS[state.preset].window * 3.5){
+      state.ballLive = false;
+      state.feeding = false;
+      outcomeLabel.textContent = 'Let it go';
+      speedReadout.textContent = '---';
+      detailLabel.textContent = 'no swing on that feed';
+      state.rallyCount = 0;
+      sessionRallyEl.textContent = '0';
+      zoneMarker.material.opacity = 0;
+      endPoint(1200);
+    }
+  }
+
+  // Return shot flight
+  if (state.returnFlight){
+    var rElapsed = (now - state.returnStartLocal) / 1000;
+    var rp = ballPositionAt(state.returnFlight, rElapsed);
+    if (rp){
+      ball.position.set(rp.x, rp.y, rp.z);
+      ballShadow.position.set(rp.x, 0.03, rp.z);
+      var rScale = Math.max(0.35, 1 - rp.y / 14);
+      ballShadow.scale.set(rScale, rScale, rScale);
+      ballShadow.material.opacity = 0.3 * rScale;
+    }
+    if (rElapsed > state.returnFlight.flightSec + 0.6){
+      state.returnFlight = null;
+      ball.visible = false;
+      ballShadow.visible = false;
+      zoneMarker.material.opacity = 0;
+    }
+  }
+
+  // Racket animation — swings through on contact, otherwise sits in ready pos.
+  var swingElapsed = now - racketSwingStart;
+  var sideSign = state.handedness === 'right' ? 1 : -1;
+  if (swingElapsed < RACKET_SWING_MS){
+    var tt = swingElapsed / RACKET_SWING_MS;
+    var arc = Math.sin(tt * Math.PI);
+    racketGroup.position.set(
+      state.playerX + sideSign * (1.6 - arc * 3.4),
+      2.6 + arc * 1.0,
+      PLAYER_Z - 0.6 - arc * 2.4
+    );
+    racketGroup.rotation.z = sideSign * (0.5 - tt * 1.9);
+    racketGroup.rotation.y = sideSign * (-0.4 + tt * 1.5);
+  } else {
+    racketGroup.position.set(state.playerX + sideSign * 1.5, 2.9, PLAYER_Z - 1.0);
+    racketGroup.rotation.set(0, sideSign * -0.3, sideSign * 0.4);
+  }
+
+  // Camera tracks the live ball slightly for readability
+  var lookTarget = new THREE.Vector3(state.playerX * 0.6, 2.4, -18);
+  if (ball.visible){
+    lookTarget.set(ball.position.x * 0.55, Math.max(1.6, ball.position.y * 0.7 + 1.2), Math.min(-4, ball.position.z));
+  }
+  currentLook.lerp(lookTarget, 0.06);
+  camera.lookAt(currentLook);
+
+  renderer.render(scene, camera);
+}
+
+/* =========================================================================
+   CONTROLS
+   ========================================================================= */
+function setPreset(name){
+  state.preset = name;
+  Object.keys(btns).forEach(function(k){ btns[k].classList.toggle('active', k === name); });
+  drawHudTiming(null, PRESETS[name].window);
+}
+btns.easy.onclick = function(){ setPreset('easy'); };
+btns.medium.onclick = function(){ setPreset('medium'); };
+btns.hard.onclick = function(){ setPreset('hard'); };
+setPreset('medium');
+
+document.getElementById('btn-feed').onclick = feedBall;
+
+var autoBtn = document.getElementById('btn-auto');
+autoBtn.onclick = function(){
+  state.autoFeed = !state.autoFeed;
+  autoBtn.textContent = 'Auto-feed: ' + (state.autoFeed ? 'on' : 'off');
+  autoBtn.classList.toggle('active', state.autoFeed);
+  if (state.autoFeed && !state.ballLive) feedBall();
+};
+
+var handBtn = document.getElementById('btn-hand');
+handBtn.onclick = function(){
+  state.handedness = state.handedness === 'right' ? 'left' : 'right';
+  handBtn.textContent = 'Plays: ' + state.handedness;
+};
+
+document.getElementById('btn-recenter').onclick = function(){
+  peakAccelMag = 0; samplesSincePeak = 0; swingState = 'idle';
+  onsetStreak = 0; onsetBuffer = []; motionSamples = [];
+  detailLabel.textContent = 'racket recentered';
+};
+
+document.getElementById('btn-fullscreen').onclick = function(){
+  document.body.classList.toggle('fs-mode');
+  setTimeout(resizeRenderer, 60);
+};
+
+window.addEventListener('keydown', function(e){
+  if (e.code === 'Space'){ e.preventDefault(); feedBall(); }
+});
+window.addEventListener('resize', resizeRenderer);
+
+/* =========================================================================
+   WEBSOCKET — raw IMU in, rumble out
+   ========================================================================= */
+var ws = null;
+
+function sendRumble(preset, duration_ms){
+  if (ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({ type:'rumble', preset:preset, side:'R', duration_ms:duration_ms || 120 }));
+  }
+}
+
+/* Shot-scaled rumble — server derives the freq/amp curve from these two
+   numbers, so a crushed winner and a shanked block feel genuinely different. */
+function sendScaledRumble(power, cleanliness){
+  if (ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({
+      type:'rumble', side:'R',
+      power: Math.max(0, Math.min(1, power)),
+      cleanliness: Math.max(0, Math.min(1, cleanliness))
+    }));
+  }
+}
+
+function connect(){
+  ws = new WebSocket('ws://localhost:8765');
+  ws.onopen = function(){
+    statusEl.textContent = 'Connected — press Feed ball (or spacebar) to start';
+  };
+  ws.onclose = function(){
+    statusEl.textContent = 'Disconnected — is tennis_bridge_server.py running? Retrying...';
+    setTimeout(connect, 2000);
+  };
+  ws.onerror = function(){ ws.close(); };
+  ws.onmessage = function(evt){
+    var msg;
+    try { msg = JSON.parse(evt.data); } catch(err){ return; }
+    if (msg.type === 'imu_sample') handleImuSample(msg);
+  };
+}
+
+connect();
+resizeRenderer();
+animate();
+</script>
+
+</body>
+</html>
