@@ -1,124 +1,144 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Tennis — Ball Machine</title>
-<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600&family=Oswald:wght@400;500&display=swap" rel="stylesheet">
-<style>
-  html, body { height:100%; margin:0; }
-  body { font-family:'Oswald', sans-serif; background:#0C1014; color:#EAF2F5; width:100vw; height:100vh; max-width:none; padding:20px 24px; box-sizing:border-box; display:flex; flex-direction:column; }
-  button { cursor:pointer; font-family:'Oswald', sans-serif; text-transform:uppercase; letter-spacing:0.05em; font-size:13px; }
-  h2 { font-family:'Teko', sans-serif; font-weight:600; font-size:32px; letter-spacing:0.02em; text-transform:uppercase; color:#EAF2F5; margin:0 0 0.5rem; flex-shrink:0; }
-
-  .preset-btn { flex:1; padding:10px; background:#16303F; color:#CFE3EC; border:1px solid #24506A; border-radius:3px; }
-  .preset-btn.active { background:#1E5B3A; border-color:#7DC242; color:#E6F5DC; }
-
-  #status { font-size:12px; color:#6D8794; margin-top:8px; text-align:center; flex-shrink:0; }
-
-  body.fs-mode { padding:0; }
-  body.fs-mode #court-wrap { position:fixed; inset:0; width:100vw; height:100vh; border:none; border-radius:0; z-index:1; margin:0; }
-  body.fs-mode h2 { position:fixed; top:16px; left:20px; z-index:3; font-size:22px; margin:0; background:rgba(8,12,16,0.45); padding:4px 12px; border-radius:4px; }
-  body.fs-mode #controls-row { position:fixed; top:16px; right:20px; z-index:3; margin:0; background:rgba(8,12,16,0.45); padding:6px; border-radius:6px; width:auto; }
-  body.fs-mode #controls-row .preset-btn { padding:6px 10px; font-size:11px; }
-  body.fs-mode #status { position:fixed; top:104px; left:20px; z-index:3; background:rgba(8,12,16,0.45); padding:4px 12px; border-radius:4px; }
-  body.fs-mode #scoreboard { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:3; width:min(90vw,460px); background:rgba(8,11,14,0.78); }
-  body.fs-mode #session-panel { position:fixed; top:62px; left:20px; z-index:3; background:rgba(8,12,16,0.55); padding:4px 12px; border-radius:4px; margin:0; }
-
-  #scoreboard { background:#080B0E; border:3px solid #22303A; border-radius:4px; padding:1.25rem 1rem; text-align:center; flex-shrink:0; }
-  #outcome-label { font-family:'Teko', sans-serif; font-size:20px; font-weight:600; letter-spacing:0.1em; margin-bottom:4px; color:#6D8794; text-transform:uppercase; }
-  #speed-readout { font-family:'Teko', sans-serif; font-size:56px; font-weight:600; letter-spacing:0.03em; color:#C6F04A; text-shadow:0 0 12px rgba(198,240,74,0.4); line-height:1; }
-  #detail-label { font-size:11px; color:#5B7280; margin-top:8px; text-transform:uppercase; letter-spacing:0.04em; }
-
-  #court-wrap { position:relative; width:100%; flex:1 1 auto; min-height:200px; margin:0 0 1rem; border:3px solid #22303A; border-radius:4px; overflow:hidden; background:#7FB3E0; }
-  #court-canvas { display:block; width:100%; height:100%; }
-
-  #session-panel { font-size:11px; color:#9DB3BE; margin-top:6px; flex-shrink:0; }
-  #session-panel b { color:#C6F04A; }
-
-  #hud { position:absolute; left:14px; bottom:14px; z-index:4; display:flex; gap:14px; align-items:flex-end; pointer-events:none; }
-  .hud-block { background:rgba(6,9,12,0.62); border:1px solid rgba(198,240,74,0.28); border-radius:5px; padding:7px 9px; }
-  .hud-label { font-size:9.5px; letter-spacing:0.14em; text-transform:uppercase; color:#7E9AA6; margin-bottom:5px; }
-  #hud-court, #hud-timing { display:block; }
-  #hud-timing-text { font-size:10px; letter-spacing:0.06em; text-transform:uppercase; color:#9DB3BE; margin-top:4px; text-align:center; }
-  #hud-stroke { position:absolute; right:14px; bottom:14px; z-index:4; background:rgba(6,9,12,0.62); border:1px solid rgba(198,240,74,0.28); border-radius:5px; padding:7px 12px; pointer-events:none; }
-  #hud-stroke-value { font-family:'Teko', sans-serif; font-size:28px; letter-spacing:0.04em; text-transform:uppercase; line-height:1; color:#6D8794; }
-  #hud-stroke-value.forehand { color:#7DC242; }
-  #hud-stroke-value.backhand { color:#5FB4E8; }
-  #hud-stroke-value.serve { color:#FAC775; }
-  #hud-stroke-value.volley { color:#E8834A; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tennis</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<link href="game_ui.css" rel="stylesheet">
 </head>
-<body>
+<body data-game="tennis" data-screen="start" data-link="wait">
 
-<h2>Tennis — Ball Machine</h2>
+<div class="stage" id="court-wrap">
+  <canvas class="scene" id="court-canvas"></canvas>
 
-<div style="display:flex; gap:8px; margin-bottom:1rem; flex-shrink:0;" id="controls-row">
-  <button class="preset-btn" id="btn-easy">Easy</button>
-  <button class="preset-btn" id="btn-medium">Medium</button>
-  <button class="preset-btn" id="btn-hard">Hard</button>
-  <button class="preset-btn" id="btn-feed" style="flex:0 0 130px;">Feed ball</button>
-  <button class="preset-btn" id="btn-sound" style="flex:0 0 130px;">Enable sound</button>
-  <button class="preset-btn" id="btn-auto" style="flex:0 0 130px;">Auto-feed: off</button>
-  <button class="preset-btn" id="btn-hand" style="flex:0 0 120px;">Plays: right</button>
-  <button class="preset-btn" id="btn-recenter" style="flex:0 0 130px;">Recenter racket</button>
-  <button class="preset-btn" id="btn-rally" style="flex:0 0 130px;">Mode: machine</button>
-  <button class="preset-btn" id="btn-camera" style="flex:0 0 140px;">Enable camera</button>
-  <button class="preset-btn" id="btn-timeofday" style="flex:0 0 140px;">Light: afternoon</button>
-  <button class="preset-btn" id="btn-quality" style="flex:0 0 130px;">Quality: high</button>
-  <button class="preset-btn" id="btn-fullscreen" style="flex:0 0 110px;">Fullscreen</button>
+  <div class="hud" id="hud">
+    <div class="hud-top-left"><div class="connection tile" data-link-text>Connecting</div></div>
+
+    <div class="scoreboard tile">
+      <div class="points" id="score-tile" hidden>
+        <span class="label">You</span><span class="display value" id="score-you">0</span>
+        <span class="display value" id="score-them">0</span><span class="label">Them</span>
+      </div>
+      <div><div class="display value" id="session-rally">0</div><div class="label" id="rally-label">In a row</div></div>
+      <div><div class="display value" id="session-winners">0</div><div class="label">Winners</div></div>
+      <div><div class="display value" id="session-best">–</div><div class="label">Best shot</div></div>
+    </div>
+
+    <div class="hud-top-right">
+      <button id="btn-settings" aria-expanded="false" aria-controls="drawer">Settings</button>
+      <button id="btn-fullscreen">Full screen</button>
+    </div>
+
+    <div class="callout" id="callout" role="status">
+      <div class="headline">
+        <div class="display title" id="callout-title"></div>
+        <div class="display speed" id="callout-speed"></div>
+      </div>
+      <div class="note" id="callout-note"></div>
+    </div>
+
+    <div class="hud-map tile"><canvas id="hud-court" role="img" aria-label="Court map: the ring is where the ball will bounce, dots are your shots"></canvas></div>
+
+    <div class="hud-timing tile">
+      <div class="display readout" id="hud-timing-text">—</div>
+      <canvas id="hud-timing" role="img" aria-label="Swing timing"></canvas>
+      <div class="ends"><span>Early</span><span>Late</span></div>
+    </div>
+
+    <div class="hud-shot">
+      <div class="tile">
+        <div class="label">Last shot</div>
+        <div class="display stroke"><span id="hud-stroke-value">—</span></div>
+        <div class="speed" id="shot-speed">No shots yet</div>
+      </div>
+      <button class="primary" id="btn-feed"><span id="feed-label">Feed ball</span><kbd>A</kbd></button>
+    </div>
+
+    <div class="cam-preview tile" id="cam-preview" style="display:none;">
+      <div class="label">Webcam <span id="cam-calib-hint"></span></div>
+      <canvas id="cam-canvas" width="240" height="180"></canvas>
+    </div>
+  </div>
 </div>
+
+<!-- Gameplay code writes plain text here; the callout above reads it. -->
+<div class="visually-hidden" aria-hidden="true">
+  <span id="outcome-label">Ready</span><span id="speed-readout">---</span><span id="detail-label"></span>
+</div>
+
+<main class="sheet start" id="start">
+  <h1 class="display">Tennis</h1>
+  <div class="link-card">
+    <div class="connection" data-link-text>Connecting</div>
+    <div class="when-offline">
+      <p>Pair your Joy-Con, then run this in the project folder. The page connects on its own.</p>
+      <code>.venv\Scripts\python.exe tennis_bridge_server.py</code>
+    </div>
+  </div>
+  <div>
+    <h3>Play against</h3>
+    <div class="segmented">
+      <button data-mode="machine">Ball machine</button>
+      <button data-mode="rally">Opponent</button>
+    </div>
+  </div>
+  <div>
+    <h3>Difficulty</h3>
+    <div class="segmented">
+      <button data-diff="easy">Easy</button>
+      <button data-diff="medium">Medium</button>
+      <button data-diff="hard">Hard</button>
+    </div>
+  </div>
+  <button class="primary" id="btn-start">Start <kbd>A</kbd></button>
+  <div><h3>Joy-Con buttons</h3><dl class="pad" data-pad></dl></div>
+  <p>No Joy-Con handy? Press Space to start and to feed balls.</p>
+</main>
+
+<aside class="sheet drawer" id="drawer" aria-label="Settings" hidden>
+  <header><h2 class="display">Settings</h2><button id="btn-close">Close</button></header>
+  <div class="segmented" role="group" aria-label="Difficulty">
+    <button id="btn-easy" data-diff="easy">Easy</button>
+    <button id="btn-medium" data-diff="medium">Medium</button>
+    <button id="btn-hard" data-diff="hard">Hard</button>
+  </div>
+  <div class="rows">
+    <button id="btn-rally">Play against<span class="val"></span></button>
+    <button id="btn-auto">Auto-feed<span class="val"></span></button>
+    <button id="btn-hand">Racket hand<span class="val"></span></button>
+    <button id="btn-sound">Sound<span class="val">Off</span></button>
+    <button id="btn-timeofday">Light<span class="val"></span></button>
+    <button id="btn-quality">Graphics<span class="val"></span></button>
+    <button id="btn-camera">Webcam<span class="val"></span></button>
+    <button id="btn-recenter">Reset swing detection<span class="val"></span></button>
+  </div>
+  <div>
+    <h3>Your swings</h3>
+    <dl class="facts">
+      <dt>Last swing</dt><dd id="session-accel">–</dd>
+      <dt>Range this session</dt><dd id="session-accel-range">–</dd>
+      <dt>Stroke read from</dt><dd id="hud-stroke-source">–</dd>
+    </dl>
+  </div>
+  <div><h3>Joy-Con buttons</h3><dl class="pad" data-pad></dl></div>
+</aside>
 
 <video id="pose-video" playsinline style="display:none;"></video>
-
-<div id="court-wrap">
-  <canvas id="court-canvas"></canvas>
-  <div id="hud">
-    <div class="hud-block">
-      <div class="hud-label">Feed location</div>
-      <canvas id="hud-court" width="120" height="150"></canvas>
-    </div>
-    <div class="hud-block">
-      <div class="hud-label">Swing timing</div>
-      <canvas id="hud-timing" width="230" height="56"></canvas>
-      <div id="hud-timing-text">—</div>
-    </div>
-  </div>
-  <div id="hud-stroke">
-    <div class="hud-label">Stroke</div>
-    <div id="hud-stroke-value">—</div>
-    <div id="hud-stroke-source" style="font-size:9px; color:#5B7280; text-transform:uppercase; letter-spacing:0.06em; margin-top:3px;">—</div>
-  </div>
-  <div id="cam-preview" style="position:absolute; right:14px; top:14px; z-index:5; display:none;
-       background:rgba(6,9,12,0.72); border:1px solid rgba(198,240,74,0.3); border-radius:5px; padding:6px;">
-    <div class="hud-label" style="margin-bottom:4px;">Camera <span id="cam-calib-hint" style="color:#FAC775;"></span></div>
-    <canvas id="cam-canvas" width="240" height="180" style="display:block; border-radius:3px;"></canvas>
-  </div>
-</div>
-
-<div id="session-panel">Best shot: <b id="session-best">---</b> &nbsp;|&nbsp; Winners: <b id="session-winners">0</b> &nbsp;|&nbsp; Rally: <b id="session-rally">0</b> &nbsp;|&nbsp; Score: <b id="session-score">0 – 0</b> &nbsp;|&nbsp; Peak accel: <b id="session-accel">---</b> &nbsp;|&nbsp; Range seen: <b id="session-accel-range">---</b></div>
-
-<div id="status">Connecting to ws://localhost:8765 ...</div>
-
-<div id="scoreboard" style="margin-top:1rem;">
-  <div id="outcome-label">Ready</div>
-  <div id="speed-readout">---</div>
-  <div id="detail-label">press Feed ball (or spacebar) to start — swing the joy-con to hit</div>
-</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <!-- Post-processing stack (r128 legacy examples). Everything degrades
      gracefully if these fail to load — see initComposer(). -->
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FXAAShader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/MaskPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Sky.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/math/SimplexNoise.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/SSAOPass.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
@@ -211,12 +231,10 @@ var state = {
 var outcomeLabel = document.getElementById('outcome-label');
 var speedReadout = document.getElementById('speed-readout');
 var detailLabel = document.getElementById('detail-label');
-var statusEl = document.getElementById('status');
 var sessionBestEl = document.getElementById('session-best');
 var sessionWinnersEl = document.getElementById('session-winners');
 var sessionRallyEl = document.getElementById('session-rally');
 var strokeValueEl = document.getElementById('hud-stroke-value');
-var btns = { easy:document.getElementById('btn-easy'), medium:document.getElementById('btn-medium'), hard:document.getElementById('btn-hard') };
 
 var sessionBestMph = 0;
 var sessionWinners = 0;
@@ -436,67 +454,11 @@ var scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8FC3E8);
 scene.fog = new THREE.Fog(0xB0D2E8, 180, 520);
 
-var camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1500);
+var camera = new THREE.PerspectiveCamera(62, 1, 0.3, 1500);
 var PLAYER_CAM_HEIGHT = 5.4;
 camera.position.set(0, PLAYER_CAM_HEIGHT, PLAYER_Z + 6);
 var currentLook = new THREE.Vector3(0, 2.2, -20);
 camera.lookAt(currentLook);
-
-/* =========================================================================
-   ENVIRONMENT MAP
-   PBR materials need something to reflect. Without an environment they're lit
-   only by direct lights, which is exactly what makes surfaces read as flat
-   plastic. A cheap procedural sky, run through PMREM, grounds every material
-   in the scene — this is the single highest-impact realism change.
-   ========================================================================= */
-function buildEnvironment(){
-  var c = document.createElement('canvas');
-  c.width = 512; c.height = 256;
-  var g = c.getContext('2d');
-
-  var grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0.00, '#1E4C7A');
-  grad.addColorStop(0.35, '#6FA3CC');
-  grad.addColorStop(0.52, '#C4D8E4');
-  grad.addColorStop(0.56, '#8FA88C');   // horizon line into ground bounce
-  grad.addColorStop(1.00, '#3E5540');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 512, 256);
-
-  // Sun disc + glow — gives specular highlights something to catch.
-  var sunX = 120, sunY = 60;
-  var glow = g.createRadialGradient(sunX, sunY, 2, sunX, sunY, 90);
-  glow.addColorStop(0, 'rgba(255,248,225,1)');
-  glow.addColorStop(0.15, 'rgba(255,240,205,0.75)');
-  glow.addColorStop(1, 'rgba(255,235,200,0)');
-  g.fillStyle = glow;
-  g.fillRect(sunX - 90, sunY - 90, 180, 180);
-
-  // Soft cloud banding for a less sterile sky reflection.
-  for (var i = 0; i < 26; i++){
-    var cx = Math.random() * 512, cy = 20 + Math.random() * 90;
-    var rw = 30 + Math.random() * 80, rh = 6 + Math.random() * 14;
-    var cg = g.createRadialGradient(cx, cy, 0, cx, cy, rw);
-    cg.addColorStop(0, 'rgba(255,255,255,' + (0.15 + Math.random()*0.2).toFixed(2) + ')');
-    cg.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = cg;
-    g.save();
-    g.translate(cx, cy); g.scale(1, rh/rw); g.translate(-cx, -cy);
-    g.beginPath(); g.arc(cx, cy, rw, 0, Math.PI*2); g.fill();
-    g.restore();
-  }
-
-  var tex = new THREE.CanvasTexture(c);
-  tex.mapping = THREE.EquirectangularReflectionMapping;
-  tex.encoding = THREE.sRGBEncoding;
-
-  var pmrem = new THREE.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
-  var envRT = pmrem.fromEquirectangular(tex);
-  scene.environment = envRT.texture;
-  pmrem.dispose();
-  return tex;
-}
 
 /* Procedural normal map from value noise. Surfaces with no normal detail read
    as painted-on; even subtle bumps let light break up across a surface. */
@@ -554,23 +516,21 @@ function makeNormalMap(size, bumpScale, frequency){
   return tex;
 }
 
+/* Runs every frame, so it only touches the GPU buffers when something changed. */
+var lastSize = '';
 function resizeRenderer(){
   var w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
+  var dpr = renderer.getPixelRatio();
+  var key = w + 'x' + h + '@' + dpr;
+  if (key === lastSize) return;
+  lastSize = key;
+
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-
-  if (composer){
-    var dpr = renderer.getPixelRatio();
-    composer.setSize(w, h);
-    if (bloomPass) bloomPass.setSize(w * dpr, h * dpr);
-    if (ssaoPass) ssaoPass.setSize(w * dpr, h * dpr);
-    if (fxaaPass){
-      fxaaPass.material.uniforms['resolution'].value.x = 1 / (w * dpr);
-      fxaaPass.material.uniforms['resolution'].value.y = 1 / (h * dpr);
-    }
-  }
+  // The composer is built around its own target, so it needs device pixels.
+  if (composer) composer.setSize(Math.round(w * dpr), Math.round(h * dpr));
 }
 
 /* --- Sky ---
@@ -579,8 +539,8 @@ function resizeRenderer(){
    horizon warms, the zenith deepens, and the sun has real aureole falloff.
    The same sky then drives the environment map AND the directional light, so
    sun angle, sky colour and reflections all agree with each other. */
-var SUN_ELEVATION_DEG = 17;    // low sun = long shadows, warm light
-var SUN_AZIMUTH_DEG   = 152;
+var SUN_ELEVATION_DEG = 38;    // both are set per time of day, see TIME_PRESETS
+var SUN_AZIMUTH_DEG   = 62;
 
 var sky = new THREE.Sky();
 sky.scale.setScalar(12000);
@@ -686,14 +646,14 @@ function makeCourtTexture(baseHex, speckHex){
     var br = 120 + Math.random()*440;
     var bg = g.createRadialGradient(bx, by, 0, bx, by, br);
     var dark = Math.random() < 0.5;
-    bg.addColorStop(0, dark ? 'rgba(0,0,0,0.055)' : 'rgba(255,255,255,0.045)');
+    bg.addColorStop(0, dark ? 'rgba(0,0,0,0.03)' : 'rgba(255,255,255,0.025)');
     bg.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = bg;
     g.fillRect(bx-br, by-br, br*2, br*2);
   }
 
   // Squeegee / roller streaks from resurfacing.
-  g.globalAlpha = 0.03;
+  g.globalAlpha = 0.006;
   for (var st = 0; st < 120; st++){
     g.strokeStyle = Math.random() < 0.5 ? '#000' : '#fff';
     g.lineWidth = 8 + Math.random()*44;
@@ -754,9 +714,9 @@ function makeRoughnessMap(size, base, variation){
   return tex;
 }
 
-var innerTex = makeCourtTexture('#2C5F80', '#78A9C4');  // desaturated hard-court blue
-var outerTex = makeCourtTexture('#3A6449', '#78A47E');  // muted surround green
-innerTex.repeat.set(3, 5);
+var innerTex = makeCourtTexture('#3F7FB5', '#8FBFE0');  // hard-court blue
+var outerTex = makeCourtTexture('#3C8560', '#86BF9B');  // surround green
+innerTex.repeat.set(2, 4);
 outerTex.repeat.set(7, 10);
 
 // Shared surface detail: fine acrylic grit. Real hard courts have a sandy
@@ -768,7 +728,7 @@ var apronNormal = makeNormalMap(1024, 2.6, 0.28);
 apronNormal.repeat.set(48, 70);
 apronNormal.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
-var courtRough = makeRoughnessMap(1024, 0.68, 0.32);
+var courtRough = makeRoughnessMap(1024, 0.92, 0.08);
 courtRough.repeat.set(3, 5);
 courtRough.anisotropy = renderer.capabilities.getMaxAnisotropy();
 var apronRough = makeRoughnessMap(1024, 0.9, 0.2);
@@ -781,7 +741,7 @@ var apron = new THREE.Mesh(
   new THREE.MeshStandardMaterial({
     map:outerTex, normalMap:apronNormal,
     roughnessMap:apronRough,
-    normalScale: new THREE.Vector2(0.7, 0.7),
+    normalScale: new THREE.Vector2(0.12, 0.12),
     roughness:1.0, metalness:0, envMapIntensity:0.55
   })
 );
@@ -790,14 +750,14 @@ apron.position.y = -0.02;
 apron.receiveShadow = true;
 scene.add(apron);
 
-/* Inner playing rectangle (doubles court + a small run-off) */
+/* Playing area. The blue stops at the doubles lines, so in and out read at a glance. */
 var innerCourt = new THREE.Mesh(
-  new THREE.PlaneGeometry(DOUBLES_HALF_W*2 + 18, COURT_LEN_HALF*2 + 42),
+  new THREE.PlaneGeometry(DOUBLES_HALF_W*2, COURT_LEN_HALF*2),
   new THREE.MeshStandardMaterial({
     map:innerTex, normalMap:courtNormal,
     roughnessMap:courtRough,
-    normalScale: new THREE.Vector2(0.5, 0.5),
-    roughness:1.0, metalness:0, envMapIntensity:0.9
+    normalScale: new THREE.Vector2(0.1, 0.1),
+    roughness:1.0, metalness:0, envMapIntensity:0.6
   })
 );
 innerCourt.rotation.x = -Math.PI / 2;
@@ -921,182 +881,321 @@ machine.add(machLegs);
 machine.position.set(0, 0, -COURT_LEN_HALF + 2);
 scene.add(machine);
 
-/* --- Opponent figure (rally mode) --- */
+/* Soft dark patch where an object meets the ground. Stands in for ambient
+   occlusion at none of the per-frame cost. */
+var softShadowTex = (function(){
+  var c = document.createElement('canvas');
+  c.width = c.height = 64;
+  var g = c.getContext('2d');
+  var grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(0,0,0,1)');
+  grad.addColorStop(0.5, 'rgba(0,0,0,0.45)');
+  grad.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+function softShadow(w, l, x, z, opacity){
+  var m = new THREE.Mesh(
+    new THREE.PlaneGeometry(w, l),
+    new THREE.MeshBasicMaterial({ map:softShadowTex, transparent:true, opacity:opacity, depthWrite:false })
+  );
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, 0.03, z);
+  return m;
+}
+machine.add(softShadow(5, 4.4, 0, 0, 0.6));
+
+/* --- Opponent figure (rally mode) ---
+   Rounded, jointed body. Legs stride while moving and the racket arm sweeps
+   across on a hit (see the render loop). */
 var opponentGroup = new THREE.Group();
-var oppShirtMat = new THREE.MeshStandardMaterial({ color:0xD84A3A, roughness:0.8 });
-var oppSkinMat = new THREE.MeshStandardMaterial({ color:0xC89878, roughness:0.9 });
-var oppShortMat = new THREE.MeshStandardMaterial({ color:0x1E2A32, roughness:0.85 });
+var oppShirtMat = new THREE.MeshStandardMaterial({ color:0xE2532F, roughness:0.85 });
+var oppSkinMat = new THREE.MeshStandardMaterial({ color:0xA9744F, roughness:0.75 });
+var oppShortMat = new THREE.MeshStandardMaterial({ color:0x1B2A44, roughness:0.85 });
+var oppCapMat = new THREE.MeshStandardMaterial({ color:0xF2F4F5, roughness:0.8 });
+[oppShirtMat, oppSkinMat, oppShortMat, oppCapMat].forEach(function(m){ m.color.convertSRGBToLinear(); });
 
-var oppTorso = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.1, 0.85), oppShirtMat);
-oppTorso.position.y = 4.0;
-oppTorso.castShadow = true;
+function bodyPart(parent, geo, mat, x, y, z, sx, sy, sz){
+  var m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.scale.set(sx || 1, sy || 1, sz || 1);
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+/* A limb segment hanging down from its parent's origin, with a round joint. */
+function limb(parent, rTop, rBottom, len, mat, y){
+  bodyPart(parent, new THREE.CylinderGeometry(rTop, rBottom, len, 14), mat, 0, (y || 0) - len/2, 0);
+  bodyPart(parent, new THREE.SphereGeometry(rBottom, 12, 10), mat, 0, (y || 0) - len, 0);
+}
+
+var oppTorso = new THREE.Group();
 opponentGroup.add(oppTorso);
+bodyPart(oppTorso, new THREE.CylinderGeometry(0.74, 0.52, 1.7, 20), oppShirtMat, 0, 4.05, 0, 1, 1, 0.6);
+bodyPart(oppTorso, new THREE.SphereGeometry(0.74, 20, 12), oppShirtMat, 0, 4.88, 0, 1, 0.34, 0.6);
+bodyPart(oppTorso, new THREE.CylinderGeometry(0.17, 0.2, 0.4, 12), oppSkinMat, 0, 5.2, 0);
+bodyPart(oppTorso, new THREE.SphereGeometry(0.4, 20, 16), oppSkinMat, 0, 5.65, 0, 0.88, 1.08, 0.95);
+bodyPart(oppTorso, new THREE.SphereGeometry(0.42, 20, 10, 0, Math.PI*2, 0, Math.PI/2), oppCapMat, 0, 5.74, 0, 0.92, 0.95, 1);
+bodyPart(oppTorso, new THREE.CylinderGeometry(0.3, 0.3, 0.05, 16), oppCapMat, 0, 5.78, 0.36, 1, 1, 1.1);
+bodyPart(opponentGroup, new THREE.CylinderGeometry(0.52, 0.64, 0.95, 18), oppShortMat, 0, 2.85, 0, 1, 1, 0.68);
 
-var oppHead = new THREE.Mesh(new THREE.SphereGeometry(0.52, 14, 12), oppSkinMat);
-oppHead.position.y = 5.5;
-oppHead.castShadow = true;
-opponentGroup.add(oppHead);
+// Free arm, held out for balance.
+var oppOffArm = new THREE.Group();
+oppOffArm.position.set(-0.76, 4.8, 0);
+oppOffArm.rotation.set(-0.9, 0, -0.3);
+limb(oppOffArm, 0.23, 0.2, 0.55, oppShirtMat);
+limb(oppOffArm, 0.15, 0.1, 1.4, oppSkinMat, -0.4);
+oppTorso.add(oppOffArm);
 
-var oppHips = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 0.8), oppShortMat);
-oppHips.position.y = 2.75;
-opponentGroup.add(oppHips);
-
-[-0.42, 0.42].forEach(function(lx){
-  var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 2.4, 8), oppSkinMat);
-  leg.position.set(lx, 1.4, 0);
-  leg.castShadow = true;
+var oppLegs = [-0.29, 0.29].map(function(lx){
+  var leg = new THREE.Group();
+  leg.position.set(lx, 2.7, 0);
+  limb(leg, 0.25, 0.17, 1.3, oppSkinMat);
+  limb(leg, 0.17, 0.11, 1.15, oppSkinMat, -1.25);
+  bodyPart(leg, new THREE.SphereGeometry(0.2, 14, 10), oppCapMat, 0, -2.56, 0.12, 0.85, 0.62, 1.7);
   opponentGroup.add(leg);
+  return leg;
 });
 
-// Racket arm — swings when they hit.
+// Racket arm.
 var oppArm = new THREE.Group();
-var oppUpperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 1.5, 8), oppSkinMat);
-oppUpperArm.position.y = -0.75;
-oppArm.add(oppUpperArm);
-var oppRacket = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 8, 20), new THREE.MeshStandardMaterial({ color:0x14181C, roughness:0.5, metalness:0.4 }));
-oppRacket.position.y = -1.9;
-oppRacket.scale.set(1, 1.25, 1);
-oppArm.add(oppRacket);
-oppArm.position.set(0.85, 4.7, 0);
+oppArm.rotation.order = 'YXZ';
+limb(oppArm, 0.23, 0.2, 0.55, oppShirtMat);
+limb(oppArm, 0.15, 0.1, 1.4, oppSkinMat, -0.4);
+var oppFrameMat = new THREE.MeshStandardMaterial({ color:0xE2532F, roughness:0.4, metalness:0.2 });
+bodyPart(oppArm, new THREE.CylinderGeometry(0.055, 0.055, 0.95, 10), oppShortMat, 0, -2.15, 0);
+bodyPart(oppArm, new THREE.TorusGeometry(0.42, 0.045, 8, 28), oppFrameMat, 0, -3.05, 0, 1, 1.25, 1);
+var oppStrings = new THREE.Mesh(
+  new THREE.CircleGeometry(0.41, 24),
+  new THREE.MeshBasicMaterial({ color:0xFFFFFF, transparent:true, opacity:0.35, side:THREE.DoubleSide })
+);
+oppStrings.position.y = -3.05;
+oppStrings.scale.y = 1.25;
+oppArm.add(oppStrings);
+oppArm.position.set(0.76, 4.8, 0);
 opponentGroup.add(oppArm);
 
+opponentGroup.add(softShadow(3.4, 2.4, 0, 0, 0.5));
 opponentGroup.position.set(0, 0, -COURT_LEN_HALF + 4);
 opponentGroup.visible = false;
 scene.add(opponentGroup);
 
-var oppSwingStart = 0;
+var oppSwingStart = -1e9;
 var OPP_SWING_MS = 380;
+var oppStride = 0;
 
 /* --- Surroundings ---
-   An empty green plane behind the fence is a big part of what reads as
-   "unfinished demo". Real depth cues (stands, poles, treeline, distant
-   skyline) cost almost nothing and do a lot. */
+   Only what the player can see: a stand with spectators past the far
+   baseline, trees and a hazy skyline. Repeated pieces are instanced or merged
+   so the whole backdrop is a handful of draw calls. */
 var surroundings = new THREE.Group();
 scene.add(surroundings);
 
-// Bleachers behind both baselines.
-var standMat = new THREE.MeshStandardMaterial({ color:0x6E7378, roughness:0.85, envMapIntensity:0.6 });
-var seatMat = new THREE.MeshStandardMaterial({ color:0x2C4A63, roughness:0.7, envMapIntensity:0.6 });
+// Ground beyond the court surround, out to the haze.
+var groundBeyond = new THREE.Mesh(
+  new THREE.CircleGeometry(1100, 48),
+  new THREE.MeshStandardMaterial({ color:0x35502A, roughness:1, envMapIntensity:0.4 })
+);
+groundBeyond.rotation.x = -Math.PI / 2;
+groundBeyond.position.y = -0.3;
+surroundings.add(groundBeyond);
 
-function buildStand(zPos, flip){
-  var g = new THREE.Group();
-  for (var row = 0; row < 6; row++){
-    var riser = new THREE.Mesh(new THREE.BoxGeometry(76, 1.5, 3.2), standMat);
-    riser.position.set(0, 1.0 + row * 1.5, (flip ? -1 : 1) * (row * 3.2));
-    riser.castShadow = true; riser.receiveShadow = true;
-    g.add(riser);
-
-    var seats = new THREE.Mesh(new THREE.BoxGeometry(74, 0.9, 1.5), seatMat);
-    seats.position.set(0, 2.1 + row * 1.5, (flip ? -1 : 1) * (row * 3.2 - 0.6));
-    g.add(seats);
-  }
-  g.position.set(0, 0, zPos);
-  return g;
+function instanced(geo, mat, list, castShadow){
+  var mesh = new THREE.InstancedMesh(geo, mat, list.length);
+  var d = new THREE.Object3D(), c = new THREE.Color();
+  list.forEach(function(it, i){
+    d.position.set(it.x, it.y, it.z);
+    d.rotation.set(it.rx || 0, 0, 0);
+    d.scale.set(it.sx || 1, it.sy || 1, it.sz || 1);
+    d.updateMatrix();
+    mesh.setMatrixAt(i, d.matrix);
+    mesh.setColorAt(i, c.set(it.color === undefined ? 0xFFFFFF : it.color).convertSRGBToLinear());
+  });
+  mesh.castShadow = !!castShadow;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  surroundings.add(mesh);
+  return mesh;
 }
-surroundings.add(buildStand(-COURT_LEN_HALF - 30, true));
-surroundings.add(buildStand(COURT_LEN_HALF + 30, false));
+
+(function buildStand(){
+  var STAND_Z = -COURT_LEN_HALF - 30, ROWS = 9, BASE_Y = 8;
+  var concrete = new THREE.MeshStandardMaterial({ color:0xB9BFC2, roughness:0.9, envMapIntensity:0.6 });
+  var white = new THREE.MeshStandardMaterial({ color:0xFFFFFF, roughness:0.8, envMapIntensity:0.6 });
+  var steps = [], seats = [], bodies = [], heads = [];
+  var shirts = [0xE9ECEE, 0xE2532F, 0x2F5D9B, 0xF1C84B, 0x24364F, 0x6FA58A, 0xB9C4CC, 0xC98A9A];
+  var skins = [0x8A5A3C, 0xC68F6B, 0xE3B793, 0x5E3B28];
+
+  for (var r = 0; r < ROWS; r++){
+    var y = BASE_Y + r * 1.5, z = STAND_Z - r * 3;
+    steps.push({ x:0, y:y/2, z:z, sx:104, sy:y, sz:3 });
+    for (var i = -25; i <= 25; i++){
+      if (i === -9 || i === 9) continue;               // aisles
+      var x = i * 2;
+      seats.push({ x:x, y:y + 0.95, z:z - 0.7, rx:-0.12, color:0x2F6797 });
+      if (Math.random() < 0.6){
+        var lean = (Math.random() - 0.5) * 0.3, tall = 0.9 + Math.random() * 0.2;
+        bodies.push({ x:x + lean, y:y + 1.5, z:z - 0.2, sy:tall,
+                      color:shirts[Math.floor(Math.random() * shirts.length)] });
+        heads.push({ x:x + lean, y:y + 2.25 + tall * 0.35, z:z - 0.15,
+                     color:skins[Math.floor(Math.random() * skins.length)] });
+      }
+    }
+  }
+  instanced(new THREE.BoxGeometry(1, 1, 1), concrete, steps, true);
+  instanced(new THREE.BoxGeometry(1.5, 1.5, 0.2), white, seats, false);
+  instanced(new THREE.CylinderGeometry(0.36, 0.52, 1.5, 8), white, bodies, false);
+  instanced(new THREE.SphereGeometry(0.34, 10, 8), white, heads, false);
+})();
 
 // Floodlight poles.
-var poleMat = new THREE.MeshStandardMaterial({ color:0x9AA0A6, roughness:0.45, metalness:0.75, envMapIntensity:1.1 });
-var fixtureMat = new THREE.MeshStandardMaterial({
-  color:0xE8EDF0, roughness:0.3, metalness:0.4,
-  emissive:0xFFF6E0, emissiveIntensity:0.35, envMapIntensity:1.0
-});
-[[-52, -34], [52, -34], [-52, 34], [52, 34]].forEach(function(p){
+var poleMat = new THREE.MeshStandardMaterial({ color:0x1C262D, roughness:0.5, metalness:0.5 });
+var fixtureMat = new THREE.MeshStandardMaterial({ color:0xE8EDF0, roughness:0.3, emissive:0xFFF6E0, emissiveIntensity:0.35 });
+[[-58, -38], [58, -38], [-58, 34], [58, 34]].forEach(function(p){
   var g = new THREE.Group();
-  var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.8, 42, 10), poleMat);
+  var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.5, 42, 12), poleMat);
   pole.position.y = 21;
   pole.castShadow = true;
   g.add(pole);
-  var head = new THREE.Mesh(new THREE.BoxGeometry(6, 2.4, 1.4), fixtureMat);
-  head.position.set(0, 42, p[0] > 0 ? -0.9 : 0.9);
-  head.lookAt(new THREE.Vector3(0, 0, 0));
-  g.add(head);
+  var bar = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.3, 0.3), poleMat);
+  bar.position.y = 42;
+  g.add(bar);
+  [-2.7, -0.9, 0.9, 2.7].forEach(function(lx){
+    var lamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 0.5), fixtureMat);
+    lamp.position.set(lx, 42.7, 0.2);
+    lamp.rotation.x = 0.5;
+    g.add(lamp);
+  });
   g.position.set(p[0], 0, p[1]);
+  g.rotation.y = Math.atan2(-p[0], -p[1]);
   surroundings.add(g);
 });
 
-// Treeline outside the fence. Stacked perfect spheres read as obviously CG,
-// so each canopy is several irregular, randomly-rotated and squashed lobes
-// with per-tree colour jitter — organic silhouettes matter more than polycount.
-var trunkMat = new THREE.MeshStandardMaterial({ color:0x413528, roughness:0.96, envMapIntensity:0.3 });
+/* Trees: leaf-cluster cards scattered over rounded canopies, all merged into
+   one mesh. Normals point out from the canopy centre, so each tree shades as
+   a soft volume rather than a pile of flat cards. */
+function makeLeafTexture(){
+  var c = document.createElement('canvas');
+  c.width = c.height = 256;
+  var g = c.getContext('2d');
+  for (var i = 0; i < 300; i++){
+    var a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 108;
+    var v = 150 + Math.floor(Math.random() * 105);
+    g.fillStyle = 'rgb(' + v + ',' + v + ',' + Math.floor(v * 0.85) + ')';
+    g.beginPath();
+    g.ellipse(128 + Math.cos(a) * r, 128 + Math.sin(a) * r, 13, 6, Math.random() * Math.PI, 0, Math.PI * 2);
+    g.fill();
+  }
+  var tex = new THREE.CanvasTexture(c);
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
 
-function makeFoliageMat(){
-  var h = 0.24 + Math.random() * 0.06;          // green hue band
-  var s = 0.28 + Math.random() * 0.22;
-  var l = 0.13 + Math.random() * 0.13;
-  var col = new THREE.Color().setHSL(h, s, l);
-  return new THREE.MeshStandardMaterial({
-    color: col, roughness: 0.92, metalness: 0,
-    envMapIntensity: 0.35, flatShading: true
+(function buildTrees(){
+  var pos = [], nor = [], uv = [], col = [], idx = [], trunks = [];
+  var n = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  var corner = new THREE.Vector3(), color = new THREE.Color();
+  var CORNERS = [[-1,-1,0,0],[1,-1,1,0],[1,1,1,1],[-1,1,0,1]];
+
+  function tree(tx, tz, h){
+    var hue = 0.22 + Math.random() * 0.07, sat = 0.38 + Math.random() * 0.15;
+    trunks.push({ x:tx, y:h * 0.25, z:tz, sx:h / 28, sy:h * 0.5, sz:h / 28, color:0x6B5642 });
+    for (var l = 0; l < 6; l++){
+      var ang = l * 2.4 + Math.random(), off = l === 0 ? 0 : h * 0.17;
+      var lx = tx + Math.cos(ang) * off, lz = tz + Math.sin(ang) * off;
+      var ly = h * (0.56 + 0.063 * l), lr = h * (0.25 - l * 0.016);
+      for (var k = 0; k < 26; k++){
+        n.set(Math.random()*2 - 1, Math.random()*2 - 0.8, Math.random()*2 - 1).normalize();
+        var rr = lr * (0.65 + Math.random() * 0.35), size = h * (0.055 + Math.random() * 0.03);
+        q.setFromEuler(e.set(Math.random()*6.28, Math.random()*6.28, Math.random()*6.28));
+        // Lower and inner leaves sit in shade.
+        color.setHSL(hue, sat, 0.2 + 0.13 * (n.y * 0.5 + 0.5) + Math.random() * 0.05);
+        var base = pos.length / 3;
+        CORNERS.forEach(function(cn){
+          corner.set(cn[0] * size, cn[1] * size, 0).applyQuaternion(q);
+          pos.push(lx + n.x*rr + corner.x, ly + n.y*rr*0.85 + corner.y, lz + n.z*rr + corner.z);
+          nor.push(n.x, n.y * 0.7 + 0.3, n.z);
+          uv.push(cn[2], cn[3]);
+          col.push(color.r, color.g, color.b);
+        });
+        // Both windings, so either side shows and both keep the same normal.
+        idx.push(base, base+1, base+2, base, base+2, base+3, base, base+2, base+1, base, base+3, base+2);
+      }
+    }
+  }
+  for (var i = 0; i < 17; i++){
+    [-1, 1].forEach(function(side){
+      tree(side * (78 + Math.random() * 34), 48 - i * 12 + Math.random() * 7, 24 + Math.random() * 16);
+    });
+  }
+  for (var j = 0; j < 22; j++){
+    tree(-150 + j * 14 + Math.random() * 8, -112 - Math.random() * 40, 30 + Math.random() * 16);
+  }
+
+  var geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setIndex(idx);
+  var leafTex = makeLeafTexture();
+  var leaves = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
+    map:leafTex, vertexColors:true, alphaTest:0.5, roughness:0.85, envMapIntensity:0.5
+  }));
+  leaves.castShadow = true;
+  leaves.customDepthMaterial = new THREE.MeshDepthMaterial({
+    depthPacking:THREE.RGBADepthPacking, map:leafTex, alphaTest:0.5
   });
-}
+  surroundings.add(leaves);
+  instanced(new THREE.CylinderGeometry(0.6, 1, 1, 8), new THREE.MeshStandardMaterial({ color:0xFFFFFF, roughness:0.95 }), trunks, true);
+})();
 
-for (var t = 0; t < 54; t++){
-  var side = Math.random() < 0.5 ? -1 : 1;
-  var alongZ = (Math.random() - 0.5) * 250;
-  var outX = side * (70 + Math.random() * 60);
-  if (Math.random() < 0.42){
-    outX = (Math.random() - 0.5) * 200;
-    alongZ = (Math.random() < 0.5 ? -1 : 1) * (80 + Math.random() * 60);
+// Skyline with real window grids, softened by the haze.
+function makeFacadeTexture(wall, glass){
+  var c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  var g = c.getContext('2d');
+  g.fillStyle = wall; g.fillRect(0, 0, 256, 256);
+  for (var y = 0; y < 8; y++){
+    for (var x = 0; x < 8; x++){
+      g.fillStyle = glass;
+      g.globalAlpha = 0.65 + Math.random() * 0.35;
+      g.fillRect(x * 32 + 5, y * 32 + 7, 22, 18);
+    }
   }
-
-  var h = 16 + Math.random() * 20;
-  var tg = new THREE.Group();
-  var fm = makeFoliageMat();
-
-  var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.95, h * 0.5, 6), trunkMat);
-  trunk.position.y = h * 0.25;
-  trunk.rotation.z = (Math.random() - 0.5) * 0.12;
-  trunk.castShadow = true;
-  tg.add(trunk);
-
-  var lobes = 4 + Math.floor(Math.random() * 3);
-  for (var b = 0; b < lobes; b++){
-    var lr = (h * 0.26) * (0.65 + Math.random() * 0.5);
-    var lobe = new THREE.Mesh(new THREE.IcosahedronGeometry(lr, 0), fm);
-    var ang = (b / lobes) * Math.PI * 2 + Math.random();
-    var rad = lr * (0.3 + Math.random() * 0.5);
-    lobe.position.set(
-      Math.cos(ang) * rad,
-      h * 0.55 + Math.random() * h * 0.32,
-      Math.sin(ang) * rad
-    );
-    lobe.rotation.set(Math.random()*3, Math.random()*3, Math.random()*3);
-    lobe.scale.set(1, 0.72 + Math.random()*0.35, 1);
-    lobe.castShadow = true;
-    tg.add(lobe);
+  g.globalAlpha = 1;
+  var tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+(function buildSkyline(){
+  var mats = [['#C9C2B6','#5C7486'], ['#A9B3BA','#48616F'], ['#B58F78','#4C5C66']].map(function(p){
+    return new THREE.MeshStandardMaterial({ map:makeFacadeTexture(p[0], p[1]), roughness:0.7, envMapIntensity:0.6 });
+  });
+  for (var i = 0; i < 24; i++){
+    var ang = -Math.PI/2 + (i / 23 - 0.5) * 3.0;       // an arc beyond the far baseline
+    var dist = 360 + Math.random() * 170;
+    var w = 34 + Math.random() * 34, d = 34 + Math.random() * 20, h = 45 + Math.random() * 75;
+    var geo = new THREE.BoxGeometry(w, h, d);
+    var uv = geo.attributes.uv;
+    for (var v = 0; v < uv.count; v++){
+      var face = Math.floor(v / 4);
+      if (face === 2 || face === 3) uv.setXY(v, 0, 0);  // roof and base: plain wall
+      else uv.setXY(v, uv.getX(v) * Math.round((face < 2 ? d : w) / 6) / 8, uv.getY(v) * Math.round(h / 8) / 8);
+    }
+    var b = new THREE.Mesh(geo, mats[i % 3]);
+    b.position.set(Math.cos(ang) * dist, h/2, Math.sin(ang) * dist);
+    b.rotation.y = -ang + Math.PI/2 + (Math.random() - 0.5) * 0.5;
+    surroundings.add(b);
   }
-  tg.position.set(outX, 0, alongZ);
-  tg.rotation.y = Math.random() * Math.PI * 2;
-  surroundings.add(tg);
-}
+})();
 
-// Distant skyline, sitting in the fog for atmospheric depth.
-var bldgMats = [
-  new THREE.MeshStandardMaterial({ color:0x6B7280, roughness:0.8, envMapIntensity:0.5 }),
-  new THREE.MeshStandardMaterial({ color:0x5A6472, roughness:0.85, envMapIntensity:0.5 }),
-  new THREE.MeshStandardMaterial({ color:0x7A8290, roughness:0.75, envMapIntensity:0.5 })
-];
-for (var bi = 0; bi < 26; bi++){
-  var bw = 16 + Math.random() * 30;
-  var bh = 28 + Math.random() * 85;
-  var bd = 16 + Math.random() * 30;
-  var bldg = new THREE.Mesh(
-    new THREE.BoxGeometry(bw, bh, bd),
-    bldgMats[Math.floor(Math.random() * bldgMats.length)]
-  );
-  var ang = Math.random() * Math.PI * 2;
-  var dist = 250 + Math.random() * 210;
-  bldg.position.set(Math.cos(ang) * dist, bh/2, Math.sin(ang) * dist);
-  bldg.rotation.y = Math.random() * Math.PI;
-  surroundings.add(bldg);
-}
-
-/* --- Fence / backdrop ---
-   Chain-link with real posts and rails. The mesh texture is drawn as an actual
-   diamond weave with highlight/shadow on each wire so it catches the sun,
-   rather than a flat grid of lines. */
+/* --- Fence ---
+   Chain-link with a dark windscreen along the lower part, as on real courts.
+   The windscreen also gives the yellow ball a plain dark backdrop. */
 function makeChainLinkTexture(){
   var c = document.createElement('canvas');
   c.width = c.height = 128;
@@ -1180,6 +1279,46 @@ addFenceRun(124, 13, 0, 0, COURT_LEN_HALF + 21, 0);
 addFenceRun(124, 13, -62, 0, 0, Math.PI/2);
 addFenceRun(124, 13, 62, 0, 0, Math.PI/2);
 
+function makeScreenTexture(){
+  var c = document.createElement('canvas');
+  c.width = 256; c.height = 128;
+  var g = c.getContext('2d');
+  g.fillStyle = '#17402F'; g.fillRect(0, 0, 256, 128);
+  for (var x = 0; x < 256; x += 2){                    // gentle drape
+    var v = Math.sin(x / 256 * Math.PI * 4) * 0.07;
+    g.fillStyle = v > 0 ? 'rgba(255,255,255,' + v.toFixed(3) + ')' : 'rgba(0,0,0,' + (-v).toFixed(3) + ')';
+    g.fillRect(x, 0, 2, 128);
+  }
+  g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, 0, 2, 128);
+  g.fillStyle = 'rgba(255,255,255,0.14)'; g.fillRect(0, 0, 256, 4);
+  var tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.encoding = THREE.sRGBEncoding;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+var screenTex = makeScreenTexture();
+function addWindscreen(width, height, x, z, rotY){
+  var tex = screenTex.clone();
+  tex.needsUpdate = true;
+  tex.repeat.set(width / 12, 1);
+  var m = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshStandardMaterial({ map:tex, roughness:0.95, side:THREE.DoubleSide, envMapIntensity:0.5 })
+  );
+  m.position.set(x, height/2 + 0.2, z);
+  m.rotation.y = rotY;
+  m.castShadow = true; m.receiveShadow = true;
+  scene.add(m);
+}
+addWindscreen(124, 9, 0, -COURT_LEN_HALF - 20.7, 0);
+addWindscreen(120, 6, -61.7, 0, Math.PI/2);
+addWindscreen(120, 6, 61.7, 0, -Math.PI/2);
+scene.add(softShadow(150, 5, 0, -COURT_LEN_HALF - 20.5, 0.6));
+scene.add(softShadow(5, 150, -61.5, 0, 0.6));
+scene.add(softShadow(5, 150, 61.5, 0, 0.6));
+scene.add(softShadow(50, 2.4, 0, 0, 0.45));
+
 /* --- Ball ---
    Tennis felt is matte and fuzzy: high roughness, fine normal detail, almost
    no specular. The old flat-emissive version read like a plastic bead. */
@@ -1198,48 +1337,64 @@ ball.castShadow = true;
 ball.visible = false;
 scene.add(ball);
 
-/* Motion trail — cheap, and does a lot for reading ball speed and path. */
+/* Far away, a true-size ball is under two pixels. Draw it no smaller than a
+   readable dot; the flight itself is untouched. */
+function ballDisplayScale(p){
+  return Math.max(1, camera.position.distanceTo(p) * 0.0046 / BALL_RADIUS_FT);
+}
+
+/* Motion trail: a tapered ribbon that always faces the camera. */
 var TRAIL_LEN = 26;
-var trailPositions = new Float32Array(TRAIL_LEN * 3);
-var trailAlphas = new Float32Array(TRAIL_LEN);
+var trailPositions = new Float32Array(TRAIL_LEN * 2 * 3);
+var trailAlphas = new Float32Array(TRAIL_LEN * 2);
 var trailGeo = new THREE.BufferGeometry();
 trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
 trailGeo.setAttribute('alpha', new THREE.BufferAttribute(trailAlphas, 1));
+var trailIndex = [];
+for (var ti = 0; ti < TRAIL_LEN - 1; ti++){
+  trailIndex.push(ti*2, ti*2+1, ti*2+2, ti*2+1, ti*2+3, ti*2+2);
+}
+trailGeo.setIndex(trailIndex);
 
 var trailMat = new THREE.ShaderMaterial({
   transparent:true,
   depthWrite:false,
-  blending:THREE.AdditiveBlending,
-  uniforms:{ uColor:{ value:new THREE.Color(0xE8F56A) } },
+  side:THREE.DoubleSide,
+  uniforms:{ uColor:{ value:new THREE.Color(0xF7FFB0) } },
   vertexShader:
     'attribute float alpha; varying float vAlpha;' +
     'void main(){ vAlpha = alpha;' +
     'gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
   fragmentShader:
     'uniform vec3 uColor; varying float vAlpha;' +
-    'void main(){ gl_FragColor = vec4(uColor, vAlpha * 0.5); }'
+    'void main(){ gl_FragColor = vec4(uColor, vAlpha * 0.6); }'
 });
-var trail = new THREE.Line(trailGeo, trailMat);
+var trail = new THREE.Mesh(trailGeo, trailMat);
 trail.frustumCulled = false;
 trail.visible = false;
 scene.add(trail);
 
 var trailHistory = [];
+var trailDir = new THREE.Vector3(), trailSide = new THREE.Vector3();
 
 function pushTrail(pos){
-  trailHistory.push({ x:pos.x, y:pos.y, z:pos.z });
+  trailHistory.push(new THREE.Vector3(pos.x, pos.y, pos.z));
   if (trailHistory.length > TRAIL_LEN) trailHistory.shift();
+  var n = trailHistory.length;
 
   for (var i = 0; i < TRAIL_LEN; i++){
-    var src = trailHistory[Math.min(i, trailHistory.length - 1)] || {x:0,y:0,z:0};
-    trailPositions[i*3]     = src.x;
-    trailPositions[i*3 + 1] = src.y;
-    trailPositions[i*3 + 2] = src.z;
-    trailAlphas[i] = trailHistory.length ? (i / trailHistory.length) : 0;
+    var k = Math.min(i, n - 1), p = trailHistory[k], t = n > 1 ? k / (n - 1) : 0;
+    trailDir.subVectors(trailHistory[Math.min(k + 1, n - 1)], trailHistory[Math.max(k - 1, 0)]);
+    trailSide.subVectors(camera.position, p).cross(trailDir);
+    if (trailSide.lengthSq() > 1e-9) trailSide.normalize();
+    trailSide.multiplyScalar(BALL_RADIUS_FT * ballDisplayScale(p) * t * 0.9);
+    trailPositions.set([p.x + trailSide.x, p.y + trailSide.y, p.z + trailSide.z,
+                        p.x - trailSide.x, p.y - trailSide.y, p.z - trailSide.z], i * 6);
+    trailAlphas[i*2] = trailAlphas[i*2 + 1] = t * t;
   }
   trailGeo.attributes.position.needsUpdate = true;
   trailGeo.attributes.alpha.needsUpdate = true;
-  trail.visible = trailHistory.length > 3;
+  trail.visible = n > 3;
 }
 
 function clearTrail(){
@@ -1319,238 +1474,388 @@ scene.add(zoneMarker);
    HUD — court map + swing timing
    ========================================================================= */
 var hudCourt = document.getElementById('hud-court');
-var hudCourtCtx = hudCourt.getContext('2d');
 var hudTiming = document.getElementById('hud-timing');
-var hudTimingCtx = hudTiming.getContext('2d');
 var hudTimingText = document.getElementById('hud-timing-text');
 
-function drawHudCourt(target, landing){
-  var w = hudCourt.width, h = hudCourt.height;
-  var ctx = hudCourtCtx;
-  ctx.clearRect(0, 0, w, h);
+/* Size a canvas in CSS pixels but draw at device resolution. */
+function beginCanvas(c, w, h){
+  var dpr = window.devicePixelRatio || 1;
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  c.style.width = w + 'px'; c.style.height = h + 'px';
+  var g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return g;
+}
 
-  // Court rect: draw only the player's half, net at top.
-  var pad = 10;
-  var cw = w - pad*2, ch = h - pad*2;
-  ctx.fillStyle = '#1D4A6B';
-  ctx.fillRect(pad, pad, cw, ch);
-  ctx.strokeStyle = '#E8F0F4';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(pad, pad, cw, ch);
+var shotHistory = [];       // where the player's recent shots came down
+var lastMappedFlight = null;
 
-  // Service line (21ft of 39ft depth from net)
-  var slY = pad + ch * (SERVICE_LINE_Z / COURT_LEN_HALF);
-  ctx.beginPath(); ctx.moveTo(pad, slY); ctx.lineTo(pad+cw, slY); ctx.stroke();
-  // Center service line
-  ctx.beginPath(); ctx.moveTo(pad+cw/2, pad); ctx.lineTo(pad+cw/2, slY); ctx.stroke();
+/* Whole court, far side at the top, matching the view. */
+function drawHudCourt(target){
+  var W = 124, H = 224, FT = 2.5;
+  var ctx = beginCanvas(hudCourt, W, H);
+  function X(ft){ return W/2 + ft * FT; }
+  function Y(ft){ return H/2 + ft * FT; }
 
-  function toXY(pt){
-    return {
-      px: pad + cw * ((pt.x + SINGLES_HALF_W) / (SINGLES_HALF_W*2)),
-      py: pad + ch * (pt.z / COURT_LEN_HALF)
-    };
+  ctx.fillStyle = '#2C6B4C'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#2E6CA6'; ctx.fillRect(X(-DOUBLES_HALF_W), Y(-COURT_LEN_HALF), DOUBLES_HALF_W*2*FT, COURT_LEN_HALF*2*FT);
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1;
+  function seg(x1, z1, x2, z2){ ctx.beginPath(); ctx.moveTo(X(x1), Y(z1)); ctx.lineTo(X(x2), Y(z2)); ctx.stroke(); }
+  ctx.strokeRect(X(-DOUBLES_HALF_W), Y(-COURT_LEN_HALF), DOUBLES_HALF_W*2*FT, COURT_LEN_HALF*2*FT);
+  [-SINGLES_HALF_W, SINGLES_HALF_W].forEach(function(x){ seg(x, -COURT_LEN_HALF, x, COURT_LEN_HALF); });
+  [-SERVICE_LINE_Z, SERVICE_LINE_Z].forEach(function(z){ seg(-SINGLES_HALF_W, z, SINGLES_HALF_W, z); });
+  seg(0, -SERVICE_LINE_Z, 0, SERVICE_LINE_Z);
+  ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; seg(-NET_HALF_W, 0, NET_HALF_W, 0);
+
+  var flight = state.returnFlight;
+  if (flight && flight !== lastMappedFlight && flight.landing && !flight.netted){
+    lastMappedFlight = flight;
+    shotHistory.push(flight.landing);
+    if (shotHistory.length > 6) shotHistory.shift();
   }
+  shotHistory.forEach(function(p, i){
+    var newest = i === shotHistory.length - 1;
+    ctx.globalAlpha = newest ? 1 : 0.25 + 0.1 * i;
+    ctx.fillStyle = newest ? '#DDF24F' : '#fff';
+    ctx.beginPath();
+    ctx.arc(Math.max(4, Math.min(W-4, X(p.x))), Math.max(4, Math.min(H-4, Y(p.z))), newest ? 5 : 3, 0, Math.PI*2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
 
   if (target){
-    var t = toXY(target);
-    ctx.strokeStyle = '#FAC775';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(t.px, t.py, 5, 0, Math.PI*2); ctx.stroke();
+    ctx.strokeStyle = '#DDF24F'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(X(target.x), Y(target.z), 7, 0, Math.PI*2); ctx.stroke();
   }
-  if (landing){
-    var l = toXY(landing);
-    ctx.fillStyle = '#C6F04A';
-    ctx.beginPath(); ctx.arc(l.px, l.py, 3.5, 0, Math.PI*2); ctx.fill();
-  }
-
-  // Player position marker on the baseline
-  var ppx = pad + cw * ((state.playerX + SINGLES_HALF_W) / (SINGLES_HALF_W*2));
-  ctx.fillStyle = '#5FB4E8';
-  ctx.fillRect(ppx - 4, pad + ch - 4, 8, 4);
 }
 
+var lastTiming = [null, PRESETS.medium.window];
 function drawHudTiming(errMs, windowMs){
-  var w = hudTiming.width, h = hudTiming.height;
-  var ctx = hudTimingCtx;
-  ctx.clearRect(0, 0, w, h);
+  lastTiming = [errMs, windowMs];
+  var W = Math.min(360, Math.max(230, window.innerWidth * 0.28)), H = 34;
+  var ctx = beginCanvas(hudTiming, W, H);
+  var cx = W/2, top = 10, barH = 14;
+  var scaleMs = windowMs * 2.4;                        // bar ends = whiff
+  function px(ms){ return cx + Math.max(-1, Math.min(1, ms / scaleMs)) * (W/2 - 6); }
+  function band(ms, color){ ctx.fillStyle = color; ctx.fillRect(px(-ms), top, px(ms) - px(-ms), barH); }
 
-  var cx = w/2, barY = h/2;
-  var scaleMs = Math.max(windowMs * 2.2, 200);
+  band(scaleMs, '#31536B');
+  band(windowMs, '#7E9C3A');
+  band(windowMs * 0.35, '#DDF24F');
 
-  // Track
-  ctx.fillStyle = '#16232B';
-  ctx.fillRect(8, barY - 7, w - 16, 14);
-  // Good window
-  var halfPx = (windowMs / scaleMs) * (w/2 - 8);
-  ctx.fillStyle = 'rgba(125,194,66,0.35)';
-  ctx.fillRect(cx - halfPx, barY - 7, halfPx*2, 14);
-  // Center line
-  ctx.strokeStyle = '#C6F04A';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(cx, barY - 10); ctx.lineTo(cx, barY + 10); ctx.stroke();
-
-  if (errMs !== null && errMs !== undefined){
-    var px = cx + (errMs / scaleMs) * (w/2 - 8);
-    px = Math.max(8, Math.min(w - 8, px));
-    ctx.fillStyle = Math.abs(errMs) <= windowMs ? '#C6F04A' : '#E8834A';
-    ctx.beginPath();
-    ctx.moveTo(px, barY - 12); ctx.lineTo(px + 5, barY - 20); ctx.lineTo(px - 5, barY - 20);
-    ctx.closePath(); ctx.fill();
+  var hasHit = errMs !== null && errMs !== undefined;
+  hudTimingText.dataset.tone = !hasHit ? '' : (Math.abs(errMs) <= windowMs ? 'good' : 'bad');
+  if (hasHit){
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#10283A'; ctx.lineWidth = 2;
+    ctx.fillRect(px(errMs) - 3, top - 8, 6, barH + 16);
+    ctx.strokeRect(px(errMs) - 4, top - 9, 8, barH + 18);
   }
-
-  // Labels
-  ctx.fillStyle = '#5B7280';
-  ctx.font = '9px Oswald';
-  ctx.textAlign = 'left'; ctx.fillText('EARLY', 8, h - 3);
-  ctx.textAlign = 'right'; ctx.fillText('LATE', w - 8, h - 3);
 }
 
-drawHudCourt(null, null);
+drawHudCourt(null);
 drawHudTiming(null, PRESETS.medium.window);
 
 /* =========================================================================
-   SOUND — procedural WebAudio, no assets. A tennis ball off strings is a
-   short high "pock" with a fast decay, quite different from a bat's crack:
-   higher center frequency, less low-end body, shorter tail.
+   RESULT CALLOUT
+   Gameplay code decides a shot's outcome at the moment of contact and writes
+   it to the hidden outcome/speed/detail labels. This watches those labels and
+   holds the verdict back until the ball has actually come down.
+   ========================================================================= */
+var calloutEl = document.getElementById('callout');
+var calloutTitle = document.getElementById('callout-title');
+var calloutSpeed = document.getElementById('callout-speed');
+var calloutNote = document.getElementById('callout-note');
+var shotSpeedEl = document.getElementById('shot-speed');
+var calloutTimer = null, calloutHide = null;
+
+function cancelPending(){ clearTimeout(calloutTimer); calloutTimer = null; }
+function hideCallout(){ calloutEl.classList.remove('show'); }
+function showCallout(kind, tone, title, speed, note, holdMs){
+  cancelPending(); clearTimeout(calloutHide);
+  calloutEl.dataset.kind = kind;
+  calloutEl.dataset.tone = tone;
+  // "Winner — deep" becomes a short headline with the rest leading the note.
+  var parts = title.split(' — ');
+  if (parts[1]) note = parts[1] + (note ? '. ' + note : '');
+  note = note.replace(/ — /g, ', ').replace(/(\d)(ft|ms)\b/g, '$1 $2');
+  calloutTitle.textContent = parts[0];
+  calloutSpeed.textContent = speed;
+  calloutSpeed.hidden = !speed;
+  calloutNote.textContent = note;
+  calloutNote.hidden = !note;
+  calloutEl.classList.add('show');
+  calloutHide = setTimeout(hideCallout, holdMs);
+}
+function notice(text, holdMs){ showCallout('notice', '', '', '', text, holdMs || 3200); }
+
+function toneOf(outcome){
+  if (/^(winner|point won)/i.test(outcome)) return 'good';
+  if (/^(into the net|wide|long|whiff|point lost|let it go)/i.test(outcome)) return 'bad';
+  return '';
+}
+
+new MutationObserver(function(records){
+  var outcomeChanged = records.some(function(r){ return r.target === outcomeLabel; });
+  var outcome = outcomeLabel.textContent;
+  var detail = detailLabel.textContent;
+  var speed = /\d/.test(speedReadout.textContent) ? speedReadout.textContent.toLowerCase() : '';
+
+  if (!outcomeChanged){
+    if (records.some(function(r){ return r.target === detailLabel; })) notice(detail);
+    return;
+  }
+  if (outcome === 'Incoming' || outcome === 'Rally'){
+    notice(detail, 1500);
+    return;
+  }
+  if (outcome === 'No ball'){
+    // Stray swings shouldn't wipe a result that's still on screen.
+    if (!calloutTimer && !calloutEl.classList.contains('show')) notice('No ball in play. Press A to feed one.');
+    return;
+  }
+
+  var flight = state.returnFlight;
+  var isShot = flight && speed && !/^(whiff|early|let it go|point)/i.test(outcome);
+  if (!isShot){
+    showCallout('result', toneOf(outcome), outcome, '', detail, 2600);
+    return;
+  }
+  shotSpeedEl.textContent = speed;
+  hideCallout();
+  cancelPending();
+  if (rally.active) return;                            // the point's result speaks for the shot
+  var landsInMs = (flight.landing && !flight.netted ? flight.landing.t : flight.flightSec) * 1000;
+  calloutTimer = setTimeout(function(){
+    showCallout('result', toneOf(outcome), outcome, speed, detail, 2600);
+  }, landsInMs);
+}).observe(outcomeLabel.parentNode, { childList:true, subtree:true });
+
+/* =========================================================================
+   SOUND — synthesised, no audio files.
+   Each impact is built the way the real one is: a few damped resonances
+   (strings, frame, the hollow ball) under a very short burst of noise. It is
+   then placed on the court, so far sounds arrive quieter, duller, slightly
+   later, from the correct side and with more echo off the stand.
    ========================================================================= */
 var audioCtx = null;
 var soundEnabled = false;
 var soundBtn = document.getElementById('btn-sound');
+var soundOut = null;                  // { dry, echo } inputs, built with the context
+var SOUND_SPEED_FTS = 1125;
 
 soundBtn.onclick = function(){
-  if (!audioCtx){ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+  if (!audioCtx){
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    buildSoundOutput();
+  }
   audioCtx.resume();
   soundEnabled = !soundEnabled;
-  soundBtn.textContent = soundEnabled ? 'Sound on' : 'Enable sound';
-  soundBtn.className = 'preset-btn' + (soundEnabled ? ' active' : '');
+  setRow(soundBtn, soundEnabled ? 'On' : 'Off', soundEnabled);
 };
 
-function noiseBuffer(durationSec){
-  var bufferSize = Math.max(1, Math.floor(audioCtx.sampleRate * durationSec));
-  var buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-  var data = buffer.getChannelData(0);
-  for (var i = 0; i < bufferSize; i++){ data[i] = Math.random() * 2 - 1; }
-  return buffer;
+function clamp01(v){ return Math.max(0, Math.min(1, v)); }
+/* No two real hits are identical, so nothing here repeats exactly. */
+function vary(v, amount){ return v * (1 + (Math.random() * 2 - 1) * amount); }
+
+/* Everything runs through one limiter. The echo is an open-air one: a couple
+   of faint slaps off the stand and fences, then a thin, short tail. */
+function buildSoundOutput(){
+  var limiter = audioCtx.createDynamicsCompressor();
+  limiter.threshold.value = -8;
+  limiter.knee.value = 6;
+  limiter.ratio.value = 8;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.12;
+  var master = audioCtx.createGain();
+  master.gain.value = 0.8;                             // headroom: the limiter adds its own gain
+  limiter.connect(master); master.connect(audioCtx.destination);
+
+  var rate = audioCtx.sampleRate, len = Math.floor(rate * 0.7);
+  var ir = audioCtx.createBuffer(2, len, rate);
+  var slaps = [[0.031, 0.5], [0.058, 0.35], [0.112, 0.4], [0.187, 0.3]];
+  for (var ch = 0; ch < 2; ch++){
+    var d = ir.getChannelData(ch), low = 0;
+    for (var i = 0; i < len; i++){
+      var t = i / rate, env = 0.05 * Math.exp(-t / 0.13);
+      slaps.forEach(function(s){
+        var dt = t - s[0] * (1 + ch * 0.06);
+        if (dt > 0) env += s[1] * 0.35 * Math.exp(-dt / 0.006);
+      });
+      low += ((Math.random() * 2 - 1) - low) * 0.35;    // surfaces and air soak up the top end
+      d[i] = t < 0.02 ? 0 : low * env;
+    }
+  }
+  var echo = audioCtx.createConvolver();
+  echo.buffer = ir;
+  echo.connect(limiter);
+  soundOut = { dry:limiter, echo:echo };
 }
 
-/* Racket contact — power raises pitch and volume, cleanliness sharpens it.
-   A shank gets a duller, woodier thud from the frame instead of the strings. */
+/* Send a sound out from a point on the court, as heard from the camera. */
+var soundPos = new THREE.Vector3();
+function emitFrom(node, worldPos, level){
+  soundPos.copy(worldPos).applyMatrix4(camera.matrixWorldInverse);
+  var dist = Math.max(1, soundPos.length());
+
+  var air = audioCtx.createBiquadFilter();
+  air.type = 'lowpass';
+  air.Q.value = 0.3;
+  air.frequency.value = 16000 * Math.exp(-dist / 70);
+  var gain = audioCtx.createGain();
+  gain.gain.value = level / (1 + Math.max(0, dist - 6) / 30);
+  var travel = audioCtx.createDelay(0.5);
+  travel.delayTime.value = Math.min(0.2, dist / SOUND_SPEED_FTS);
+  var send = audioCtx.createGain();
+  send.gain.value = 0.10 + Math.min(1, dist / 90) * 0.45;
+
+  node.connect(air); air.connect(gain); gain.connect(travel);
+  if (audioCtx.createStereoPanner){
+    var pan = audioCtx.createStereoPanner();
+    pan.pan.value = Math.max(-0.8, Math.min(0.8, soundPos.x / dist));
+    travel.connect(pan); pan.connect(soundOut.dry);
+  } else {
+    travel.connect(soundOut.dry);
+  }
+  travel.connect(send); send.connect(soundOut.echo);
+}
+
+/* Build an impact.
+   modes:  [frequency Hz, level, decay s]
+   noises: [low cut Hz, high cut Hz, level, decay s] */
+function impactSource(seconds, modes, noises){
+  var rate = audioCtx.sampleRate, n = Math.floor(rate * seconds);
+  var buffer = audioCtx.createBuffer(1, n, rate), d = buffer.getChannelData(0);
+  modes.forEach(function(m){
+    var w = 2 * Math.PI * vary(m[0], 0.02) / rate, k = 1 / (m[2] * rate);
+    for (var i = 0; i < n; i++) d[i] += m[1] * Math.sin(w * i) * Math.exp(-i * k);
+  });
+  noises.forEach(function(z){
+    var hi = 1 - Math.exp(-2 * Math.PI * z[1] / rate), lo = 1 - Math.exp(-2 * Math.PI * z[0] / rate);
+    var a = 0, b = 0, k = 1 / (z[3] * rate);
+    for (var i = 0; i < n; i++){
+      a += ((Math.random() * 2 - 1) - a) * hi;
+      b += (a - b) * lo;
+      d[i] += z[2] * (a - b) * Math.exp(-i * k);
+    }
+  });
+  // Half a millisecond of rise and a faded end, so there's no digital click.
+  var rise = Math.floor(rate * 0.0005), fade = Math.floor(rate * 0.01);
+  for (var j = 0; j < rise; j++) d[j] *= j / rise;
+  for (var e = 0; e < fade; e++) d[n - 1 - e] *= e / fade;
+
+  var src = audioCtx.createBufferSource();
+  src.buffer = buffer;
+  src.start();
+  return src;
+}
+
+/* Racket contact. Clean hits are all strings: a round, quick "pock". Mishits
+   lose the strings and knock on the frame. Power adds weight and bite. */
+function racketHitAt(pos, power, cleanliness){
+  power = clamp01(power);
+  var clean = clamp01(cleanliness), off = 1 - clean;
+  var src = impactSource(0.3, [
+    [150,                0.10 + power * 0.16, 0.014],   // weight of the ball on the racket
+    [540 + power * 80,   0.10 + clean * 0.42, 0.016],   // string bed
+    [1150 + power * 130, 0.05 + clean * 0.40, 0.011],   // string overtone
+    [1620,               0.26,                0.006],   // hollow ball
+    [205,                off * 0.30,          0.032],   // frame
+    [760,                off * 0.36,          0.014],   // frame knock
+    [1840,               off * 0.16,          0.007]
+  ], [
+    [1100, 6000 + power * 4000, (0.8 + power * 1.8) * (0.45 + clean * 0.55), 0.0045],
+    [600,  3200,                0.22 + off * 0.15,   0.016]
+  ]);
+  emitFrom(src, pos, 0.30 + power * 0.50);
+}
+/* Both players' shots come through here; the ball marks who hit it. */
 function playRacketContact(power, cleanliness){
   if (!soundEnabled || !audioCtx) return;
-  var now = audioCtx.currentTime;
-  power = Math.max(0, Math.min(1, power));
-  cleanliness = Math.max(0, Math.min(1, cleanliness));
-
-  var src = audioCtx.createBufferSource();
-  src.buffer = noiseBuffer(0.14);
-  var filter = audioCtx.createBiquadFilter();
-  filter.type = 'bandpass';
-  var centerHz = 900 + cleanliness * 1900 + power * 700;
-  filter.frequency.setValueAtTime(centerHz, now);
-  filter.frequency.exponentialRampToValueAtTime(Math.max(180, centerHz * 0.22), now + 0.11);
-  filter.Q.value = 0.8 + cleanliness * 1.6;
-
-  var gain = audioCtx.createGain();
-  gain.gain.setValueAtTime(0.18 + power * 0.32, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-  src.start();
-
-  // Frame/body tone underneath — louder and lower on a mishit.
-  var osc = audioCtx.createOscillator();
-  osc.type = 'triangle';
-  var bodyHz = 220 - cleanliness * 90;
-  osc.frequency.setValueAtTime(bodyHz, now);
-  osc.frequency.exponentialRampToValueAtTime(bodyHz * 0.55, now + 0.1);
-  var og = audioCtx.createGain();
-  og.gain.setValueAtTime((0.10 + power * 0.14) * (1.25 - cleanliness * 0.8), now);
-  og.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-  osc.connect(og); og.connect(audioCtx.destination);
-  osc.start(); osc.stop(now + 0.14);
+  racketHitAt(ball.position, power, cleanliness);
 }
 
-/* Court bounce — a lower, softer thump than contact. */
+/* Court bounce — a dry, hollow knock with a little felt scuffing off. */
 function playBounce(strength){
   if (!soundEnabled || !audioCtx) return;
-  var now = audioCtx.currentTime;
-  strength = Math.max(0, Math.min(1, strength));
-
-  var src = audioCtx.createBufferSource();
-  src.buffer = noiseBuffer(0.1);
-  var filter = audioCtx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.value = 500 + strength * 1400;
-  var gain = audioCtx.createGain();
-  gain.gain.setValueAtTime(0.05 + strength * 0.18, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-  src.start();
+  // The flight carries on past the fences; nobody should hear it bounce there.
+  if (Math.abs(ball.position.x) > 61 || Math.abs(ball.position.z) > COURT_LEN_HALF + 20) return;
+  strength = clamp01(strength);
+  var src = impactSource(0.16, [
+    [235, 0.24, 0.011],
+    [610, 0.46, 0.010],
+    [1080, 0.34, 0.008]                                 // the ball's own ring
+  ], [
+    [500, 2600 + strength * 2600, 0.9, 0.005],
+    [1400, 5000, 0.14 + strength * 0.16, 0.020]
+  ]);
+  emitFrom(src, ball.position, 0.22 + strength * 0.50);
 }
 
-/* Ball machine — pneumatic pop plus a bit of motor whir. */
+/* Start of a feed: the machine's air-cannon thump, latch and hiss, or the
+   opponent's racket when there is one. */
 function playFeed(){
   if (!soundEnabled || !audioCtx) return;
-  var now = audioCtx.currentTime;
-
-  var src = audioCtx.createBufferSource();
-  src.buffer = noiseBuffer(0.09);
-  var filter = audioCtx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(700, now);
-  filter.frequency.exponentialRampToValueAtTime(240, now + 0.08);
-  filter.Q.value = 1.4;
-  var gain = audioCtx.createGain();
-  gain.gain.setValueAtTime(0.22, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-  src.start();
-
-  var osc = audioCtx.createOscillator();
-  osc.type = 'sawtooth';
-  osc.frequency.setValueAtTime(90, now);
-  osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
-  var og = audioCtx.createGain();
-  og.gain.setValueAtTime(0.09, now);
-  og.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-  osc.connect(og); og.connect(audioCtx.destination);
-  osc.start(); osc.stop(now + 0.18);
+  if (rally.active){
+    soundPos.copy(opponentGroup.position).setY(3.5);
+    racketHitAt(soundPos.clone(), 0.55, 0.95);
+    return;
+  }
+  var src = impactSource(0.4, [
+    [128, 0.36, 0.028],
+    [290, 0.34, 0.018],
+    [870, 0.16, 0.010]
+  ], [
+    [260, 2200, 1.5, 0.018],
+    [1800, 6500, 0.40, 0.070]
+  ]);
+  emitFrom(src, machine.position, 1.0);
 }
 
-/* Net cord — dull dead flutter, no ring at all. */
+/* Net — the tape gives a dull slap, then the mesh shivers and settles. */
 function playNetCord(){
   if (!soundEnabled || !audioCtx) return;
-  var now = audioCtx.currentTime;
-  var src = audioCtx.createBufferSource();
-  src.buffer = noiseBuffer(0.22);
-  var filter = audioCtx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(420, now);
-  filter.frequency.exponentialRampToValueAtTime(140, now + 0.2);
-  var gain = audioCtx.createGain();
-  gain.gain.setValueAtTime(0.20, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-  src.start();
+  var src = impactSource(0.6, [
+    [132, 0.22, 0.028],
+    [265, 0.20, 0.018]
+  ], [
+    [200, 1300, 1.5, 0.022],
+    [600, 3200, 0.45, 0.100]
+  ]);
+  var shiver = audioCtx.createGain();
+  shiver.gain.value = 0.75;
+  var lfo = audioCtx.createOscillator(), depth = audioCtx.createGain();
+  lfo.frequency.value = vary(21, 0.15);
+  depth.gain.value = 0.25;
+  lfo.connect(depth); depth.connect(shiver.gain);
+  lfo.start(); lfo.stop(audioCtx.currentTime + 0.7);
+  src.connect(shiver);
+  emitFrom(shiver, ball.position, 0.75);
 }
 
-/* Whiff — air past the racket head, pitch scaled by swing speed. */
+/* Whiff — air off the strings. Swells and fades with the racket head, and a
+   faster swing is both louder and higher. */
 function playWhiff(power){
   if (!soundEnabled || !audioCtx) return;
-  var now = audioCtx.currentTime;
-  power = Math.max(0, Math.min(1, power));
+  var now = audioCtx.currentTime, dur = 0.34 - clamp01(power) * 0.10;
+  power = clamp01(power);
+  var rate = audioCtx.sampleRate, n = Math.floor(rate * dur);
+  var buffer = audioCtx.createBuffer(1, n, rate), d = buffer.getChannelData(0);
+  for (var i = 0; i < n; i++){
+    var x = (i / n - 0.42) / 0.17;
+    d[i] = (Math.random() * 2 - 1) * Math.exp(-x * x) * Math.sin(Math.PI * i / n);
+  }
   var src = audioCtx.createBufferSource();
-  src.buffer = noiseBuffer(0.22);
-  var filter = audioCtx.createBiquadFilter();
-  filter.type = 'bandpass';
-  filter.frequency.setValueAtTime(500 + power * 900, now);
-  filter.frequency.exponentialRampToValueAtTime(1600 + power * 2200, now + 0.09);
-  filter.frequency.exponentialRampToValueAtTime(400, now + 0.2);
-  filter.Q.value = 0.7;
+  src.buffer = buffer;
+  var band = audioCtx.createBiquadFilter();
+  band.type = 'bandpass';
+  band.Q.value = 1.1;
+  var peakHz = 620 + power * 900;
+  band.frequency.setValueAtTime(peakHz * 0.45, now);
+  band.frequency.exponentialRampToValueAtTime(peakHz, now + dur * 0.42);
+  band.frequency.exponentialRampToValueAtTime(peakHz * 0.4, now + dur);
   var gain = audioCtx.createGain();
-  gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(0.16 + power * 0.2, now + 0.07);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  gain.gain.value = 0.14 + power * 0.24;
+  src.connect(band); band.connect(gain); gain.connect(soundOut.dry);
   src.start();
 }
 
@@ -1679,7 +1984,7 @@ function drawCamPreview(results){
   if (results.poseLandmarks){
     if (typeof drawConnectors === 'function'){
       drawConnectors(camCtx, results.poseLandmarks, POSE_CONNECTIONS,
-                     { color:'rgba(198,240,74,0.5)', lineWidth:1.5 });
+                     { color:'rgba(221,242,79,0.6)', lineWidth:1.5 });
     }
     var lm = results.poseLandmarks;
     // Torso midline
@@ -1718,9 +2023,9 @@ function setCamPreview(on){
 function updateCalibHint(){
   var hint = document.getElementById('cam-calib-hint');
   if (!hint) return;
-  if (poseCalib.left === null) hint.textContent = '— stand LEFT, press ZR';
-  else if (poseCalib.right === null) hint.textContent = '— stand RIGHT, press ZR';
-  else hint.textContent = '— calibrated';
+  if (poseCalib.left === null) hint.textContent = 'Stand at your left limit, press ZR';
+  else if (poseCalib.right === null) hint.textContent = 'Stand at your right limit, press ZR';
+  else hint.textContent = 'Tracking';
 }
 
 var poseSolution = null;
@@ -1750,7 +2055,7 @@ function onPoseResults(results){
 
 /* =========================================================================
    POST-PROCESSING
-   Bloom + FXAA. Degrades to plain rendering if the example scripts didn't
+   Bloom and a light colour grade. Degrades to plain rendering if the example scripts didn't
    load, so a CDN hiccup can't break the game.
    ========================================================================= */
 /* Photographic grade: vignette, film grain, subtle chromatic aberration and a
@@ -1761,10 +2066,10 @@ var GradeShader = {
   uniforms: {
     'tDiffuse':    { value: null },
     'uTime':       { value: 0 },
-    'uVignette':   { value: 1.05 },
-    'uGrain':      { value: 0.042 },
-    'uAberration': { value: 0.0016 },
-    'uSaturation': { value: 1.05 },
+    'uVignette':   { value: 0.8 },
+    'uGrain':      { value: 0.014 },
+    'uAberration': { value: 0.0002 },
+    'uSaturation': { value: 1.1 },
     'uContrast':   { value: 1.06 },
     'uLift':       { value: 0.012 }
   },
@@ -1794,7 +2099,7 @@ var GradeShader = {
     '  col += uLift * (1.0 - col);',
     // Vignette.
     '  float vig = smoothstep(0.95, 0.18, r2 * uVignette);',
-    '  col *= mix(0.72, 1.0, vig);',
+    '  col *= mix(0.86, 1.0, vig);',
     // Grain, slightly stronger in shadows where sensors are noisiest.
     '  float g = rand(vUv + fract(uTime)) - 0.5;',
     '  col += g * uGrain * (1.2 - lum);',
@@ -1803,11 +2108,10 @@ var GradeShader = {
   ].join('\n')
 };
 
-var composer = null, bloomPass = null, fxaaPass = null, gradePass = null, ssaoPass = null;
+var composer = null, bloomPass = null, gradePass = null;
 var postAvailable = (typeof THREE.EffectComposer === 'function' &&
                      typeof THREE.RenderPass === 'function' &&
                      typeof THREE.UnrealBloomPass === 'function');
-var ssaoAvailable = (typeof THREE.SSAOPass === 'function' && typeof SimplexNoise === 'function');
 
 function initComposer(){
   if (!postAvailable) return;
@@ -1832,23 +2136,11 @@ function initComposer(){
   composer = new THREE.EffectComposer(renderer, target);
   composer.addPass(new THREE.RenderPass(scene, camera));
 
-  /* Ambient occlusion. Contact darkening where surfaces meet is a huge
-     grounding cue — without it everything looks like it's hovering a
-     millimetre above the court. */
-  if (ssaoAvailable){
-    ssaoPass = new THREE.SSAOPass(scene, camera, size.width, size.height);
-    ssaoPass.kernelRadius = 5;
-    ssaoPass.minDistance = 0.0008;
-    ssaoPass.maxDistance = 0.06;
-    ssaoPass.output = THREE.SSAOPass.OUTPUT.Default;
-    composer.addPass(ssaoPass);
-  }
-
   // Subtle bloom — enough to make the sun glint and the ball glow slightly,
   // not enough to look like a 2008 shader demo.
   bloomPass = new THREE.UnrealBloomPass(
     new THREE.Vector2(size.width, size.height),
-    0.34,   // strength
+    0.16,   // strength
     0.6,    // radius
     0.92    // threshold — only genuinely bright pixels bloom
   );
@@ -1856,11 +2148,6 @@ function initComposer(){
 
   gradePass = new THREE.ShaderPass(GradeShader);
   composer.addPass(gradePass);
-
-  if (typeof THREE.FXAAShader === 'object' && !renderer.capabilities.isWebGL2){
-    fxaaPass = new THREE.ShaderPass(THREE.FXAAShader);
-    composer.addPass(fxaaPass);
-  }
 }
 
 /* =========================================================================
@@ -2454,8 +2741,8 @@ function awardPoint(toPlayer, reason){
 }
 
 function updateScoreDisplay(){
-  var el = document.getElementById('session-score');
-  if (el) el.textContent = rally.playerPoints + ' – ' + rally.opponentPoints;
+  document.getElementById('score-you').textContent = rally.playerPoints;
+  document.getElementById('score-them').textContent = rally.opponentPoints;
 }
 
 /* Opens a point in rally mode: the opponent puts the ball in play. */
@@ -2479,8 +2766,11 @@ function startRallyPoint(){
   outcomeLabel.textContent = 'Rally';
   speedReadout.textContent = '---';
 }
+/* A rally point is undecided from the player's first shot until it is awarded. */
+function pointInPlay(){ return rally.active && rally.shotsThisPoint > 0; }
+
 function feedBall(){
-  if (state.feeding || state.ballLive) return;
+  if (state.feeding || state.ballLive || pointInPlay()) return;
 
   // In rally mode the opponent puts the ball in play instead of the machine.
   if (rally.active){ startRallyPoint(); return; }
@@ -2503,6 +2793,8 @@ function feedBall(){
    RENDER LOOP
    ========================================================================= */
 var lastFrame = performance.now();
+var feedBtn = document.getElementById('btn-feed');
+var calmMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function animate(){
   requestAnimationFrame(animate);
@@ -2511,6 +2803,8 @@ function animate(){
   var now = performance.now();
   var dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
+
+  feedBtn.classList.toggle('waiting', state.ballLive || pointInPlay());
 
   // Player auto-slide toward the intercept point
   var dx = state.targetPlayerX - state.playerX;
@@ -2543,9 +2837,11 @@ function animate(){
       state.ballLive = false;
       state.feeding = false;
       zoneMarker.material.opacity = 0;
+      clearTrail();
+      var whiffed = outcomeLabel.textContent === 'Whiff';
       if (rally.active){
-        awardPoint(false, 'no swing on that ball');
-      } else {
+        awardPoint(false, whiffed ? 'swung and missed' : 'no swing on that ball');
+      } else if (!whiffed){   // a whiff has already been called and timed
         outcomeLabel.textContent = 'Let it go';
         speedReadout.textContent = '---';
         detailLabel.textContent = 'no swing on that feed';
@@ -2593,17 +2889,21 @@ function animate(){
     if (Math.abs(odx) > 0.05){
       var ostep = Math.sign(odx) * Math.min(Math.abs(odx), OPPONENTS[state.preset].speed * dt);
       opponentGroup.position.x += ostep;
+      oppStride += dt * 13;
     }
+    var stride = Math.abs(odx) > 0.05 ? Math.sin(oppStride) * 0.6 : 0;
+    oppLegs[0].rotation.x += (stride - 0.1 - oppLegs[0].rotation.x) * 0.3;
+    oppLegs[1].rotation.x += (-stride + 0.05 - oppLegs[1].rotation.x) * 0.3;
     var oswing = now - oppSwingStart;
     if (oswing < OPP_SWING_MS){
       var ot = oswing / OPP_SWING_MS;
       var oarc = Math.sin(ot * Math.PI);
-      oppArm.rotation.z = -0.3 - oarc * 1.9;
-      oppArm.rotation.x = oarc * 0.5;
-      oppTorso.rotation.y = oarc * 0.5;
+      // Out to the side, then across the body.
+      oppArm.rotation.set(-0.9 - oarc * 0.5, 1.3 - ot * 2.5, 0);
+      oppTorso.rotation.y = 0.5 - ot;
     } else {
-      oppArm.rotation.set(0, 0, -0.3);
-      oppTorso.rotation.y = 0;
+      oppArm.rotation.set(-0.95, -0.15, 0);
+      oppTorso.rotation.y *= 0.9;
     }
   }
 
@@ -2657,6 +2957,15 @@ function animate(){
   );
   camera.lookAt(currentLook);
 
+  if (ball.visible) ball.scale.setScalar(ballDisplayScale(ball.position));
+
+  // Behind the start panel: a slow drift high over the court.
+  if (onStartScreen()){
+    var drift = calmMotion ? 0 : Math.sin(now * 0.00012) * 12;
+    camera.position.set(drift - 10, 15, 50);
+    camera.lookAt(drift * 0.3 - 16, 1, -6);
+  }
+
   if (composer && QUALITY === 'high'){
     if (gradePass) gradePass.uniforms['uTime'].value = now * 0.001;
     composer.render();
@@ -2668,72 +2977,131 @@ function animate(){
 /* =========================================================================
    CONTROLS
    ========================================================================= */
+function byId(id){ return document.getElementById(id); }
+/* Settings row: label on the left, current value on the right. */
+function setRow(btn, value, on){
+  btn.querySelector('.val').textContent = value;
+  if (on !== undefined) btn.setAttribute('aria-pressed', String(!!on));
+}
+
+// Right Joy-Con, left Joy-Con, what it does.
+var PAD = [
+  ['A', '↓', 'Feed ball or start a point'],
+  ['B', '→', 'Auto-feed on or off'],
+  ['X', '↑', 'Change difficulty'],
+  ['Y', '←', 'Sound on'],
+  ['ZR', 'ZL', 'Webcam position setup'],
+  ['R', 'L', 'Show or hide webcam'],
+  ['Stick', 'Stick', 'Machine or opponent'],
+  ['+', '−', 'Switch racket hand']
+];
+document.querySelectorAll('[data-pad]').forEach(function(dl){
+  PAD.forEach(function(p){
+    var dt = document.createElement('dt'), dd = document.createElement('dd');
+    (p[0] === p[1] ? [p[0]] : [p[0], p[1]]).forEach(function(k){
+      var kbd = document.createElement('kbd');
+      kbd.textContent = k;
+      dt.appendChild(kbd);
+    });
+    dd.textContent = p[2];
+    dl.appendChild(dt); dl.appendChild(dd);
+  });
+});
+
 function setPreset(name){
   state.preset = name;
-  Object.keys(btns).forEach(function(k){ btns[k].classList.toggle('active', k === name); });
+  document.querySelectorAll('[data-diff]').forEach(function(b){
+    b.setAttribute('aria-pressed', String(b.dataset.diff === name));
+  });
   drawHudTiming(null, PRESETS[name].window);
 }
-btns.easy.onclick = function(){ setPreset('easy'); };
-btns.medium.onclick = function(){ setPreset('medium'); };
-btns.hard.onclick = function(){ setPreset('hard'); };
+document.querySelectorAll('[data-diff]').forEach(function(b){
+  b.onclick = function(){ setPreset(b.dataset.diff); };
+});
 setPreset('medium');
 
-document.getElementById('btn-feed').onclick = feedBall;
+byId('btn-feed').onclick = feedBall;
 
-var autoBtn = document.getElementById('btn-auto');
+var autoBtn = byId('btn-auto');
 autoBtn.onclick = function(){
   state.autoFeed = !state.autoFeed;
-  autoBtn.textContent = 'Auto-feed: ' + (state.autoFeed ? 'on' : 'off');
-  autoBtn.classList.toggle('active', state.autoFeed);
-  if (state.autoFeed && !state.ballLive) feedBall();
+  setRow(autoBtn, state.autoFeed ? 'On' : 'Off', state.autoFeed);
+  detailLabel.textContent = 'auto-feed ' + (state.autoFeed ? 'on' : 'off');
+  if (state.autoFeed && !state.ballLive && !onStartScreen()) feedBall();
 };
+setRow(autoBtn, 'Off', false);
 
-var handBtn = document.getElementById('btn-hand');
+var handBtn = byId('btn-hand');
 handBtn.onclick = function(){
   state.handedness = state.handedness === 'right' ? 'left' : 'right';
-  handBtn.textContent = 'Plays: ' + state.handedness;
+  setRow(handBtn, state.handedness);
+  detailLabel.textContent = 'playing ' + state.handedness + '-handed';
 };
+setRow(handBtn, state.handedness);
 
-document.getElementById('btn-recenter').onclick = function(){
+byId('btn-recenter').onclick = function(){
   peakAccelMag = 0; samplesSincePeak = 0; swingState = 'idle';
   onsetStreak = 0; onsetBuffer = []; motionSamples = [];
-  detailLabel.textContent = 'racket recentered';
+  detailLabel.textContent = 'swing detection reset';
 };
 
 /* Calibration stepping, callable from either the on-screen button or the
    Joy-Con — you're standing across the room for this, so the controller
    mapping matters more than the button does. */
+var cameraBtn = byId('btn-camera');
+setRow(cameraBtn, 'Off', false);
 function stepCalibration(){
-  if (!poseCamera){ detailLabel.textContent = 'enable the camera first'; return; }
+  if (!poseCamera){ detailLabel.textContent = 'turn on the webcam in Settings first'; return; }
   var hipX = poseBuffer.length ? poseBuffer[poseBuffer.length-1].hipX : null;
-  if (hipX === null){ detailLabel.textContent = 'no pose detected — step into frame'; return; }
+  if (hipX === null){ detailLabel.textContent = 'can\'t see you yet. Step into frame'; return; }
 
   if (poseCalib.left === null){
     poseCalib.left = hipX;
-    cameraBtn.textContent = 'Now stand right';
-    detailLabel.textContent = 'left limit set — now stand at your right limit and press ZR';
+    setRow(cameraBtn, 'Stand right, press ZR', true);
+    detailLabel.textContent = 'left limit set. Now stand at your right limit and press ZR';
   } else if (poseCalib.right === null){
     poseCalib.right = hipX;
     usePoseForPosition = true;
-    cameraBtn.textContent = 'Camera: tracking';
-    cameraBtn.classList.add('active');
-    detailLabel.textContent = 'calibrated — camera now driving court position, footwork counts';
+    setRow(cameraBtn, 'Tracking position', true);
+    detailLabel.textContent = 'position setup done. Your footwork now moves you on court';
   } else {
     poseCalib.left = null; poseCalib.right = null;
     usePoseForPosition = false;
-    cameraBtn.textContent = 'Stand left, click';
-    cameraBtn.classList.remove('active');
-    detailLabel.textContent = 'calibration reset — stand at left limit and press ZR';
+    setRow(cameraBtn, 'Stand left, press ZR', true);
+    detailLabel.textContent = 'position setup cleared. Stand at your left limit and press ZR';
   }
   updateCalibHint();
 }
+cameraBtn.onclick = function(){
+  if (poseCamera){ stepCalibration(); return; }
+  setRow(cameraBtn, 'Starting');
+  function failed(err){
+    poseCamera = null;
+    setRow(cameraBtn, 'Couldn\'t start', false);
+    detailLabel.textContent = 'webcam didn\'t start: ' + (err && err.message || err);
+  }
+  try {
+    initPose().then(function(){
+      setRow(cameraBtn, 'Stand left, press ZR', true);
+      setCamPreview(true);
+      updateCalibHint();
+      detailLabel.textContent = 'webcam on. It now helps tell forehand from backhand';
+    }).catch(failed);
+  } catch (err){ failed(err); }
+};
 
-var rallyBtn = document.getElementById('btn-rally');
+var rallyBtn = byId('btn-rally');
+function syncMode(){
+  setRow(rallyBtn, rally.active ? 'Opponent' : 'Ball machine');
+  document.querySelectorAll('[data-mode]').forEach(function(b){
+    b.setAttribute('aria-pressed', String((b.dataset.mode === 'rally') === rally.active));
+  });
+  byId('score-tile').hidden = !rally.active;
+  byId('rally-label').textContent = rally.active ? 'Rally' : 'In a row';
+  byId('feed-label').textContent = rally.active ? 'Start point' : 'Feed ball';
+}
 rallyBtn.onclick = function(){
   rally.active = !rally.active;
-  rallyBtn.textContent = 'Mode: ' + (rally.active ? 'rally' : 'machine');
-  rallyBtn.classList.toggle('active', rally.active);
-
   opponentGroup.visible = rally.active;
   machine.visible = !rally.active;
 
@@ -2745,44 +3113,29 @@ rallyBtn.onclick = function(){
     rally.opponentTargetX = 0;
     opponentGroup.position.x = 0;
     updateScoreDisplay();
-    detailLabel.textContent = 'rally mode — press A (or Feed) to start a point';
-  } else {
-    detailLabel.textContent = 'ball machine mode';
   }
+  syncMode();
+  detailLabel.textContent = rally.active ? 'playing an opponent. Press A to start a point' : 'ball machine. Press A to feed a ball';
 };
-
-var cameraBtn = document.getElementById('btn-camera');
-cameraBtn.onclick = function(){
-  if (poseCamera){ stepCalibration(); return; }
-
-  cameraBtn.textContent = 'Starting...';
-  initPose().then(function(){
-    cameraBtn.textContent = 'Stand left, click';
-    cameraBtn.classList.add('active');
-    setCamPreview(true);
-    updateCalibHint();
-    detailLabel.textContent = 'camera on — stroke fusion active. ZR steps calibration, R toggles preview';
-  }).catch(function(err){
-    cameraBtn.textContent = 'Camera failed';
-    detailLabel.textContent = 'camera error: ' + err.message;
-  });
-};
+document.querySelectorAll('[data-mode]').forEach(function(b){
+  b.onclick = function(){ if ((b.dataset.mode === 'rally') !== rally.active) rallyBtn.click(); };
+});
+syncMode();
 
 /* Time of day. Sun elevation drives the sky scattering, the directional
-   light direction/colour and the exposure together, so they never disagree. */
+   light direction/colour and the exposure together, so they never disagree.
+   Azimuths keep the sun beside or behind the player, never in their eyes. */
 var TIME_PRESETS = [
-  { name:'afternoon', elev:17, azim:152, turbidity:4.2, rayleigh:2.1, sunColor:0xFFE6C4, intensity:3.1, exposure:0.62, hemi:0.55 },
-  { name:'midday',    elev:58, azim:170, turbidity:3.0, rayleigh:1.4, sunColor:0xFFF6E8, intensity:3.8, exposure:0.5,  hemi:0.7  },
-  { name:'golden',    elev:7,  azim:145, turbidity:6.5, rayleigh:3.2, sunColor:0xFFC98A, intensity:2.6, exposure:0.75, hemi:0.4  },
-  { name:'overcast',  elev:34, azim:160, turbidity:14,  rayleigh:0.6, sunColor:0xE8EEF2, intensity:1.1, exposure:0.72, hemi:1.1  }
+  { name:'afternoon', elev:38, azim:62,  turbidity:2.6, rayleigh:1.5, sunColor:0xFFF0DC, intensity:3.6, exposure:0.6,  hemi:0.5,  ambient:0xAFCCE4, haze:0xBFD2DE },
+  { name:'midday',    elev:62, azim:40,  turbidity:2.2, rayleigh:1.1, sunColor:0xFFF8EE, intensity:3.6, exposure:0.54, hemi:0.6,  ambient:0xAFCCE4, haze:0xC4D8E6 },
+  { name:'golden',    elev:15, azim:124, turbidity:7.0, rayleigh:3.0, sunColor:0xFF9A4A, intensity:8.5, exposure:0.6,  hemi:0.9,  ambient:0xE8B48C, haze:0xE3B58E },
+  { name:'overcast',  elev:40, azim:60,  turbidity:18,  rayleigh:0.4, sunColor:0xE8EEF2, intensity:1.2, exposure:0.72, hemi:2.0,  ambient:0xD4DADE, haze:0xC3CBD0 }
 ];
 var timeIndex = 0;
 
-var todBtn = document.getElementById('btn-timeofday');
-todBtn.onclick = function(){
-  timeIndex = (timeIndex + 1) % TIME_PRESETS.length;
+var todBtn = byId('btn-timeofday');
+function applyTimeOfDay(){
   var tp = TIME_PRESETS[timeIndex];
-
   SUN_ELEVATION_DEG = tp.elev;
   SUN_AZIMUTH_DEG = tp.azim;
   positionSun();
@@ -2795,45 +3148,78 @@ todBtn.onclick = function(){
   sun.position.copy(sunVector).multiplyScalar(180);
   renderer.toneMappingExposure = tp.exposure;
   hemiLight.intensity = tp.hemi;
+  hemiLight.color.setHex(tp.ambient);
+  scene.fog.color.setHex(tp.haze);
 
   buildEnvironmentFromSky();
-  todBtn.textContent = 'Light: ' + tp.name;
+  setRow(todBtn, tp.name);
+}
+todBtn.onclick = function(){
+  timeIndex = (timeIndex + 1) % TIME_PRESETS.length;
+  applyTimeOfDay();
 };
+applyTimeOfDay();
 
-var qualityBtn = document.getElementById('btn-quality');
+var qualityBtn = byId('btn-quality');
+function syncQuality(){ setRow(qualityBtn, QUALITY === 'high' ? 'High' : 'Fast'); }
 qualityBtn.onclick = function(){
   QUALITY = (QUALITY === 'high') ? 'performance' : 'high';
-  qualityBtn.textContent = 'Quality: ' + QUALITY;
-  qualityBtn.classList.toggle('active', QUALITY === 'high');
-  // Performance mode also drops shadow resolution and skips post entirely.
-  if (QUALITY === 'performance'){
-    sun.shadow.mapSize.width = 1024;
-    sun.shadow.mapSize.height = 1024;
-    renderer.setPixelRatio(1);
-  } else {
-    sun.shadow.mapSize.width = 4096;
-    sun.shadow.mapSize.height = 4096;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  }
+  // Fast mode also drops shadow resolution and skips post entirely.
+  var fast = QUALITY === 'performance';
+  sun.shadow.mapSize.set(fast ? 1024 : 4096, fast ? 1024 : 4096);
+  renderer.setPixelRatio(fast ? 1 : Math.min(window.devicePixelRatio, 2));
   if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; }
+  syncQuality();
   resizeRenderer();
 };
-if (!postAvailable){
-  qualityBtn.textContent = 'Quality: basic';
-  qualityBtn.disabled = true;
-} else {
-  qualityBtn.classList.add('active');
-}
+syncQuality();
 
-document.getElementById('btn-fullscreen').onclick = function(){
-  document.body.classList.toggle('fs-mode');
-  setTimeout(resizeRenderer, 60);
+byId('btn-fullscreen').onclick = function(){
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(function(){
+    detailLabel.textContent = 'full screen isn\'t available here. Try F11';
+  });
 };
+document.addEventListener('fullscreenchange', function(){
+  byId('btn-fullscreen').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+});
+
+var drawer = byId('drawer'), settingsBtn = byId('btn-settings');
+function setDrawer(open){
+  drawer.hidden = !open;
+  settingsBtn.setAttribute('aria-expanded', String(open));
+  (open ? byId('btn-close') : settingsBtn).focus();
+}
+settingsBtn.onclick = function(){ setDrawer(drawer.hidden); };
+byId('btn-close').onclick = function(){ setDrawer(false); };
+
+function onStartScreen(){ return document.body.dataset.screen === 'start'; }
+function startPlaying(){
+  document.body.dataset.screen = 'play';
+  if (document.activeElement) document.activeElement.blur();
+  if (!soundEnabled) soundBtn.click();
+  if (state.autoFeed) feedBall();
+  else detailLabel.textContent = rally.active ? 'press A or Space to start a point' : 'press A or Space to feed a ball';
+}
+byId('btn-start').onclick = startPlaying;
+// Browsers hold audio until a click or key press, and a Joy-Con press isn't one.
+['pointerdown', 'keydown'].forEach(function(type){
+  window.addEventListener(type, function(){ if (audioCtx && soundEnabled) audioCtx.resume(); });
+});
 
 window.addEventListener('keydown', function(e){
-  if (e.code === 'Space'){ e.preventDefault(); feedBall(); }
+  if (e.code === 'Escape' && !drawer.hidden){ setDrawer(false); return; }
+  if (e.code !== 'Space') return;
+  // Space still operates a control the player tabbed to in a panel.
+  if (e.target.closest && e.target.closest('.sheet button')) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  if (onStartScreen()) startPlaying(); else feedBall();
 });
-window.addEventListener('resize', resizeRenderer);
+window.addEventListener('resize', function(){
+  resizeRenderer();
+  drawHudTiming(lastTiming[0], lastTiming[1]);
+});
 
 /* =========================================================================
    WEBSOCKET — raw IMU in, rumble out
@@ -2862,6 +3248,7 @@ function sendScaledRumble(power, cleanliness){
    between drills. Right Joy-Con assumed; left maps its own face buttons. */
 function handleButtonPress(button){
   lastButtonPressMs = performance.now();
+  if (onStartScreen() && (button === 'A' || button === 'DOWN')){ startPlaying(); return; }
 
   switch (button){
     case 'A':
@@ -2878,7 +3265,7 @@ function handleButtonPress(button){
       var order = ['easy', 'medium', 'hard'];
       var next = order[(order.indexOf(state.preset) + 1) % order.length];
       setPreset(next);
-      detailLabel.textContent = 'difficulty -> ' + next;
+      detailLabel.textContent = 'difficulty: ' + next;
       break;
     case 'Y':
     case 'LEFT':
@@ -2906,13 +3293,18 @@ function handleButtonPress(button){
       break;
   }
 }
+function setLink(link, text){
+  document.body.dataset.link = link;
+  document.querySelectorAll('[data-link-text]').forEach(function(el){ el.textContent = text; });
+}
+
 function connect(){
   ws = new WebSocket('ws://localhost:8765');
   ws.onopen = function(){
-    statusEl.textContent = 'Connected — A (or D-pad down) feeds a ball, B toggles auto-feed';
+    setLink('on', 'Joy-Con connected');
   };
   ws.onclose = function(){
-    statusEl.textContent = 'Disconnected — is tennis_bridge_server.py running? Retrying...';
+    setLink('off', 'Joy-Con not connected');
     setTimeout(connect, 2000);
   };
   ws.onerror = function(){ ws.close(); };

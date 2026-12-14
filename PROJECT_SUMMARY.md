@@ -2,7 +2,7 @@
 
 Motion-controlled sports games played with Nintendo Joy-Cons. A local Python server reads the controllers over Bluetooth and streams to a browser page over WebSocket. The browser page runs the game and draws it in 3D with Three.js.
 
-There are three playable games: **Home Run Derby**, **Tennis** and **Table Tennis**. The physics works. The remaining goal is to modernize the UI/UX and graphics, covered in the second half of this document.
+There are three playable games: **Home Run Derby**, **Tennis** and **Table Tennis**. The physics works. The remaining goal is to modernize the UI/UX and graphics. Tennis is done; table tennis and derby are next, covered in the second half of this document.
 
 ## How it fits together
 
@@ -56,7 +56,8 @@ Then open the matching HTML file in a browser. An internet connection is require
 | `pingpong_bridge_server.py` | Same code as the tennis server; only the header comment differs |
 | `joycon_rumble.py` | HD Rumble encoder, scales the buzz to shot power and cleanliness |
 | `derby_ui.html` | Derby game, 1,821 lines |
-| `tennis_court_ui.html` | Tennis game, 2,933 lines, the most advanced visually |
+| `tennis_court_ui.html` | Tennis game, 3,326 lines, the first on the new design |
+| `game_ui.css` | Shared look for the games: colors, type, HUD, start panel, settings drawer. Only tennis uses it so far |
 | `pingpong_table_ui.html` | Table tennis game, 1,512 lines |
 
 ### Prototypes and tools
@@ -77,7 +78,7 @@ Then open the matching HTML file in a browser. An internet connection is require
 
 **Home Run Derby.** Tap ZR to call a pitch into one of nine strike-zone cells, then swing. Corner pitches have a tighter timing window. Contact produces a simulated flight with drag, lift, bounces, roll and wall caroms, followed by a chase camera. The bat mirrors the controller live.
 
-**Tennis.** Ball machine or rally mode against an opponent. Detects forehand, backhand, serve and volley. Has four lighting presets, bloom, film grain and camera shake. The optional webcam corrects forehand/backhand and can drive court position once calibrated.
+**Tennis.** Ball machine or rally mode against an opponent. Detects forehand, backhand, serve and volley. Has a start panel, a settings drawer, four lighting presets and camera shake. The optional webcam corrects forehand/backhand and can drive court position once calibrated.
 
 **Table tennis.** Ball machine or rally mode. Paddle angle sets topspin, flat or backspin. The optional webcam corrects the shot side.
 
@@ -96,11 +97,11 @@ Then open the matching HTML file in a browser. An internet connection is require
 
 ## UI and graphics: current state
 
-Checked by opening all three pages at 1440×900 with no controller connected, and by reading the code.
+Tennis was redesigned in December 2026. The notes below cover what's left, checked by opening the pages at 1440×900 with no controller connected and by reading the code.
 
-### Shared by all three
+### Shared by table tennis and derby
 
-- **The game gets about half the screen.** In tennis, the 3D view is 508 px of a 900 px window. The title, button row and a large, mostly empty scoreboard take the rest.
+- **The game gets about half the screen.** The title, button row and a large, mostly empty scoreboard take the rest.
 - **Settings and actions are one flat row of identical buttons.** Eight to thirteen of them, with "Feed ball" given the same weight as "Quality".
 - **Text is too small for the use case.** Labels are 9–13 px, but players stand across the room.
 - **Feedback sits away from the action.** Results appear in a box below the view instead of over it.
@@ -111,10 +112,6 @@ Checked by opening all three pages at 1440×900 with no controller connected, an
 
 | Game | Issue | Where |
 |---|---|---|
-| Tennis | Button row overflows (1,551 px in 1,392 px); Quality is cut off and Fullscreen is off-screen | `tennis_court_ui.html:55` |
-| Tennis | Ambient occlusion never turns on. The check looks for `SimplexNoise`, but the library defines `THREE.SimplexNoise` | `tennis_court_ui.html:1810` |
-| Tennis | The sun blows out much of the sky, and the court texture looks like rippling water | `tennis_court_ui.html:582`, `:764` |
-| Tennis | Blocky trees and blank buildings clash with the realistic lighting | `tennis_court_ui.html:1035`, `:1081` |
 | Table tennis | Table is overexposed: set to deep blue `#0F4C81`, renders pale cyan | `pingpong_table_ui.html:468` |
 | Table tennis | Room is an empty dark void, and the opponent is a grey cylinder that never swings | `pingpong_table_ui.html:441`, `:591` |
 | Table tennis | Mini-map is upside down: the player's half is drawn at the top | `pingpong_table_ui.html:653` |
@@ -128,11 +125,13 @@ Checked by opening all three pages at 1440×900 with no controller connected, an
 
 ## Modernization plan
 
-1. **Shared design system.** One stylesheet with common type, spacing and components, plus an accent color per game.
+Tennis follows this plan already, apart from the game picker. Reuse its structure for the other two.
+
+1. **Shared design system.** `game_ui.css` has the common type, spacing and components. Add an accent color per game.
 2. **Full-screen layout.** The 3D view fills the window with the HUD on top. Keep one main action visible and move everything else into a settings drawer.
 3. **Readable feedback.** Large result callouts over the play area, a proper scoreboard in rally mode, and text sized for 6–10 ft.
 4. **Start flow.** Game picker, connection status, button legend and a clear "server not running" screen.
-5. **Graphics.** Fix the issues above first, then bring derby and table tennis up to tennis's lighting and post-processing.
+5. **Graphics.** Fix the issues above first, then bring derby and table tennis up to tennis's lighting and scenery.
 
 ### Leave alone
 
@@ -141,7 +140,7 @@ These sections hold the working physics and swing tuning:
 | File | Lines |
 |---|---|
 | `derby_ui.html` | 187–352 flight, 1419–1437 scoring, 1439–1536 pitch, 1550–1598 launch |
-| `tennis_court_ui.html` | 224–414 flight, 1902–2061 swing detection, 2066–2323 contact, 2376–2435 opponent |
+| `tennis_court_ui.html` | 242–432 flight, 2189–2348 swing detection, 2353–2610 contact, 2663–2722 opponent |
 | `pingpong_table_ui.html` | 203–387 flight, 919–1077 swing detection, 1084–1164 contact, 1169–1218 opponent |
 | `*_bridge_server.py`, `joycon_rumble.py` | all |
 
