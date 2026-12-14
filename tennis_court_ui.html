@@ -1,0 +1,2934 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Tennis — Ball Machine</title>
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600&family=Oswald:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  html, body { height:100%; margin:0; }
+  body { font-family:'Oswald', sans-serif; background:#0C1014; color:#EAF2F5; width:100vw; height:100vh; max-width:none; padding:20px 24px; box-sizing:border-box; display:flex; flex-direction:column; }
+  button { cursor:pointer; font-family:'Oswald', sans-serif; text-transform:uppercase; letter-spacing:0.05em; font-size:13px; }
+  h2 { font-family:'Teko', sans-serif; font-weight:600; font-size:32px; letter-spacing:0.02em; text-transform:uppercase; color:#EAF2F5; margin:0 0 0.5rem; flex-shrink:0; }
+
+  .preset-btn { flex:1; padding:10px; background:#16303F; color:#CFE3EC; border:1px solid #24506A; border-radius:3px; }
+  .preset-btn.active { background:#1E5B3A; border-color:#7DC242; color:#E6F5DC; }
+
+  #status { font-size:12px; color:#6D8794; margin-top:8px; text-align:center; flex-shrink:0; }
+
+  body.fs-mode { padding:0; }
+  body.fs-mode #court-wrap { position:fixed; inset:0; width:100vw; height:100vh; border:none; border-radius:0; z-index:1; margin:0; }
+  body.fs-mode h2 { position:fixed; top:16px; left:20px; z-index:3; font-size:22px; margin:0; background:rgba(8,12,16,0.45); padding:4px 12px; border-radius:4px; }
+  body.fs-mode #controls-row { position:fixed; top:16px; right:20px; z-index:3; margin:0; background:rgba(8,12,16,0.45); padding:6px; border-radius:6px; width:auto; }
+  body.fs-mode #controls-row .preset-btn { padding:6px 10px; font-size:11px; }
+  body.fs-mode #status { position:fixed; top:104px; left:20px; z-index:3; background:rgba(8,12,16,0.45); padding:4px 12px; border-radius:4px; }
+  body.fs-mode #scoreboard { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); z-index:3; width:min(90vw,460px); background:rgba(8,11,14,0.78); }
+  body.fs-mode #session-panel { position:fixed; top:62px; left:20px; z-index:3; background:rgba(8,12,16,0.55); padding:4px 12px; border-radius:4px; margin:0; }
+
+  #scoreboard { background:#080B0E; border:3px solid #22303A; border-radius:4px; padding:1.25rem 1rem; text-align:center; flex-shrink:0; }
+  #outcome-label { font-family:'Teko', sans-serif; font-size:20px; font-weight:600; letter-spacing:0.1em; margin-bottom:4px; color:#6D8794; text-transform:uppercase; }
+  #speed-readout { font-family:'Teko', sans-serif; font-size:56px; font-weight:600; letter-spacing:0.03em; color:#C6F04A; text-shadow:0 0 12px rgba(198,240,74,0.4); line-height:1; }
+  #detail-label { font-size:11px; color:#5B7280; margin-top:8px; text-transform:uppercase; letter-spacing:0.04em; }
+
+  #court-wrap { position:relative; width:100%; flex:1 1 auto; min-height:200px; margin:0 0 1rem; border:3px solid #22303A; border-radius:4px; overflow:hidden; background:#7FB3E0; }
+  #court-canvas { display:block; width:100%; height:100%; }
+
+  #session-panel { font-size:11px; color:#9DB3BE; margin-top:6px; flex-shrink:0; }
+  #session-panel b { color:#C6F04A; }
+
+  #hud { position:absolute; left:14px; bottom:14px; z-index:4; display:flex; gap:14px; align-items:flex-end; pointer-events:none; }
+  .hud-block { background:rgba(6,9,12,0.62); border:1px solid rgba(198,240,74,0.28); border-radius:5px; padding:7px 9px; }
+  .hud-label { font-size:9.5px; letter-spacing:0.14em; text-transform:uppercase; color:#7E9AA6; margin-bottom:5px; }
+  #hud-court, #hud-timing { display:block; }
+  #hud-timing-text { font-size:10px; letter-spacing:0.06em; text-transform:uppercase; color:#9DB3BE; margin-top:4px; text-align:center; }
+  #hud-stroke { position:absolute; right:14px; bottom:14px; z-index:4; background:rgba(6,9,12,0.62); border:1px solid rgba(198,240,74,0.28); border-radius:5px; padding:7px 12px; pointer-events:none; }
+  #hud-stroke-value { font-family:'Teko', sans-serif; font-size:28px; letter-spacing:0.04em; text-transform:uppercase; line-height:1; color:#6D8794; }
+  #hud-stroke-value.forehand { color:#7DC242; }
+  #hud-stroke-value.backhand { color:#5FB4E8; }
+  #hud-stroke-value.serve { color:#FAC775; }
+  #hud-stroke-value.volley { color:#E8834A; }
+</style>
+</head>
+<body>
+
+<h2>Tennis — Ball Machine</h2>
+
+<div style="display:flex; gap:8px; margin-bottom:1rem; flex-shrink:0;" id="controls-row">
+  <button class="preset-btn" id="btn-easy">Easy</button>
+  <button class="preset-btn" id="btn-medium">Medium</button>
+  <button class="preset-btn" id="btn-hard">Hard</button>
+  <button class="preset-btn" id="btn-feed" style="flex:0 0 130px;">Feed ball</button>
+  <button class="preset-btn" id="btn-sound" style="flex:0 0 130px;">Enable sound</button>
+  <button class="preset-btn" id="btn-auto" style="flex:0 0 130px;">Auto-feed: off</button>
+  <button class="preset-btn" id="btn-hand" style="flex:0 0 120px;">Plays: right</button>
+  <button class="preset-btn" id="btn-recenter" style="flex:0 0 130px;">Recenter racket</button>
+  <button class="preset-btn" id="btn-rally" style="flex:0 0 130px;">Mode: machine</button>
+  <button class="preset-btn" id="btn-camera" style="flex:0 0 140px;">Enable camera</button>
+  <button class="preset-btn" id="btn-timeofday" style="flex:0 0 140px;">Light: afternoon</button>
+  <button class="preset-btn" id="btn-quality" style="flex:0 0 130px;">Quality: high</button>
+  <button class="preset-btn" id="btn-fullscreen" style="flex:0 0 110px;">Fullscreen</button>
+</div>
+
+<video id="pose-video" playsinline style="display:none;"></video>
+
+<div id="court-wrap">
+  <canvas id="court-canvas"></canvas>
+  <div id="hud">
+    <div class="hud-block">
+      <div class="hud-label">Feed location</div>
+      <canvas id="hud-court" width="120" height="150"></canvas>
+    </div>
+    <div class="hud-block">
+      <div class="hud-label">Swing timing</div>
+      <canvas id="hud-timing" width="230" height="56"></canvas>
+      <div id="hud-timing-text">—</div>
+    </div>
+  </div>
+  <div id="hud-stroke">
+    <div class="hud-label">Stroke</div>
+    <div id="hud-stroke-value">—</div>
+    <div id="hud-stroke-source" style="font-size:9px; color:#5B7280; text-transform:uppercase; letter-spacing:0.06em; margin-top:3px;">—</div>
+  </div>
+  <div id="cam-preview" style="position:absolute; right:14px; top:14px; z-index:5; display:none;
+       background:rgba(6,9,12,0.72); border:1px solid rgba(198,240,74,0.3); border-radius:5px; padding:6px;">
+    <div class="hud-label" style="margin-bottom:4px;">Camera <span id="cam-calib-hint" style="color:#FAC775;"></span></div>
+    <canvas id="cam-canvas" width="240" height="180" style="display:block; border-radius:3px;"></canvas>
+  </div>
+</div>
+
+<div id="session-panel">Best shot: <b id="session-best">---</b> &nbsp;|&nbsp; Winners: <b id="session-winners">0</b> &nbsp;|&nbsp; Rally: <b id="session-rally">0</b> &nbsp;|&nbsp; Score: <b id="session-score">0 – 0</b> &nbsp;|&nbsp; Peak accel: <b id="session-accel">---</b> &nbsp;|&nbsp; Range seen: <b id="session-accel-range">---</b></div>
+
+<div id="status">Connecting to ws://localhost:8765 ...</div>
+
+<div id="scoreboard" style="margin-top:1rem;">
+  <div id="outcome-label">Ready</div>
+  <div id="speed-readout">---</div>
+  <div id="detail-label">press Feed ball (or spacebar) to start — swing the joy-con to hit</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<!-- Post-processing stack (r128 legacy examples). Everything degrades
+     gracefully if these fail to load — see initComposer(). -->
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FXAAShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/MaskPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Sky.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/math/SimplexNoise.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/SSAOPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js"></script>
+<script>
+/* =========================================================================
+   DIFFICULTY
+   Feed speed in mph and how forgiving the contact window is.
+   ========================================================================= */
+var PRESETS = {
+  easy:   { speed:38, window:260, spinRpm:900,  interval:4200 },
+  medium: { speed:52, window:170, spinRpm:1600, interval:3400 },
+  hard:   { speed:66, window:105, spinRpm:2400, interval:2800 }
+};
+
+/* =========================================================================
+   COURT SCALE — real feet, ITF dimensions.
+   Net sits at z=0. Player baseline z=+39, machine baseline z=-39.
+   ========================================================================= */
+var COURT_LEN_HALF = 39;      // baseline to net
+var SINGLES_HALF_W = 13.5;    // 27ft singles court
+var DOUBLES_HALF_W = 18;      // 36ft doubles court
+var SERVICE_LINE_Z = 21;      // service line distance from net
+var NET_H_CENTER = 3.0;
+var NET_H_POST = 3.5;
+var NET_HALF_W = 21;          // posts 3ft outside the doubles sideline
+var BALL_RADIUS_FT = 0.111;   // ~2.67in diameter
+
+/* Player contact geometry */
+var PLAYER_Z = 37.5;          // stands just inside the baseline
+var CONTACT_HEIGHT_FT = 3.1;  // typical groundstroke contact height
+var REACH_FT = 4.2;           // lateral reach from body center
+var PLAYER_SLIDE_SPEED = 22;  // ft/sec lateral auto-positioning
+
+/* Feed target zones on the player's half — 3 lateral x 2 depth */
+var ZONES = [
+  {id:'dw', col:0, row:0, name:'deuce short',  payoutMult:1.0},
+  {id:'cw', col:1, row:0, name:'center short', payoutMult:0.9},
+  {id:'aw', col:2, row:0, name:'ad short',     payoutMult:1.0},
+  {id:'dd', col:0, row:1, name:'deuce deep',   payoutMult:1.25},
+  {id:'cd', col:1, row:1, name:'center deep',  payoutMult:1.05},
+  {id:'ad', col:2, row:1, name:'ad deep',      payoutMult:1.25}
+];
+
+function zoneTargetPoint(zone){
+  // Lateral: split singles width into thirds, jitter within the cell.
+  var cellW = (SINGLES_HALF_W * 2) / 3;
+  var cx = -SINGLES_HALF_W + cellW * (zone.col + 0.5);
+  var x = cx + (Math.random() - 0.5) * cellW * 0.65;
+  // Depth: short = between service line and midcourt, deep = near baseline.
+  var z = zone.row === 0
+    ? 15 + Math.random() * 8      // bounces ~15-23ft from net
+    : 26 + Math.random() * 8;     // bounces ~26-34ft from net
+  return { x:x, y:0, z:z };
+}
+
+/* =========================================================================
+   OPPONENT — rally mode
+   Difficulty here is movement speed, reach and aim error rather than feed
+   speed. That's what makes placement matter: a well-struck ball into the
+   open corner becomes a winner because they physically can't cover it.
+   ========================================================================= */
+var OPPONENTS = {
+  easy:   { speed:14, reach:5.0, aimError:5.5, power:0.55, aggression:0.35, netClearance:1.9 },
+  medium: { speed:19, reach:5.5, aimError:3.2, power:0.72, aggression:0.6,  netClearance:1.5 },
+  hard:   { speed:25, reach:6.2, aimError:1.8, power:0.88, aggression:0.85, netClearance:1.2 }
+};
+
+var rally = {
+  active: false,          // rally mode on/off
+  opponentX: 0,
+  opponentTargetX: 0,
+  playerPoints: 0,
+  opponentPoints: 0,
+  shotsThisPoint: 0
+};
+
+var ZONES_OPP_DEPTHS = { short:[14,22], mid:[22,29], deep:[29,36] };
+
+var state = {
+  feeding:false, ballLive:false, feedStartLocal:0,
+  currentZone:ZONES[4], preset:'medium',
+  feedPlan:null, feedTarget:null,
+  idealContactMs:0, autoFeed:false, handedness:'right',
+  playerX:0, targetPlayerX:0,
+  returnFlight:null, returnStartLocal:0,
+  feedBounceIdx:0, returnBounceIdx:0, returnNetPlayed:false,
+  rallyCount:0
+};
+
+var outcomeLabel = document.getElementById('outcome-label');
+var speedReadout = document.getElementById('speed-readout');
+var detailLabel = document.getElementById('detail-label');
+var statusEl = document.getElementById('status');
+var sessionBestEl = document.getElementById('session-best');
+var sessionWinnersEl = document.getElementById('session-winners');
+var sessionRallyEl = document.getElementById('session-rally');
+var strokeValueEl = document.getElementById('hud-stroke-value');
+var btns = { easy:document.getElementById('btn-easy'), medium:document.getElementById('btn-medium'), hard:document.getElementById('btn-hard') };
+
+var sessionBestMph = 0;
+var sessionWinners = 0;
+
+/* =========================================================================
+   PROJECTILE PHYSICS — tennis ball: drag + Magnus, bounce with spin-aware
+   restitution, then roll. Same structure as the derby sim, retuned for a
+   much lighter ball with a far higher drag coefficient.
+   ========================================================================= */
+var GRAVITY = 9.81;
+var AIR_DENSITY = 1.225;
+var BALL_MASS_KG = 0.057;
+var BALL_RADIUS_M = 0.0335;
+var BALL_AREA = Math.PI * BALL_RADIUS_M * BALL_RADIUS_M;
+var DRAG_CD = 0.55;        // tennis balls are fuzzy — much draggier than a baseball
+var COR_COURT = 0.75;      // hard court restitution
+var FRICTION_COURT = 0.68; // horizontal scrub per bounce
+var ROLL_DECEL = 5.0;
+var MIN_BOUNCE_MS = 0.9;
+var DT = 0.006;
+
+var M_PER_FT = 0.3048;
+var FT_PER_M = 3.28084;
+
+/* Simulate a ball from a start point with a velocity vector (mph) plus spin.
+   Returns { pts:[{x,y,z,t}], landing:{x,z}, netted:bool, flightSec } in FEET. */
+function simulateBall(startFt, dirVec, speedMph, spinRpm, spinAxis){
+  var v0 = speedMph * 0.44704;
+  var len = Math.sqrt(dirVec.x*dirVec.x + dirVec.y*dirVec.y + dirVec.z*dirVec.z) || 1;
+  var vx = (dirVec.x/len) * v0, vy = (dirVec.y/len) * v0, vz = (dirVec.z/len) * v0;
+
+  var x = startFt.x * M_PER_FT, y = startFt.y * M_PER_FT, z = startFt.z * M_PER_FT;
+  var pts = [], t = 0;
+  var netted = false, landing = null, crossedNet = false;
+  var bounces = 0, rolling = false;
+  var bounceEvents = [];
+
+  // Spin: rad/s. Positive spinRpm = TOPSPIN (Magnus pushes the ball down),
+  // negative = backspin/slice (Magnus lifts it).
+  //
+  // The axis MUST be derived from the direction of travel, not hardcoded.
+  // Magnus force is omega x v, so a fixed axis produces downward force for a
+  // ball heading one way and UPWARD force for a ball heading back the other —
+  // which silently turned every player shot into a backspin floater that
+  // sailed long. axis = normalize(up x v) always yields downward force.
+  var omega = (spinRpm || 0) * 2 * Math.PI / 60;
+  var axis = spinAxis;
+  if (!axis){
+    var up = { x:0, y:1, z:0 };
+    var cx = up.y*vz - up.z*vy;
+    var cy = up.z*vx - up.x*vz;
+    var cz = up.x*vy - up.y*vx;
+    var cl = Math.sqrt(cx*cx + cy*cy + cz*cz) || 1;
+    axis = { x:cx/cl, y:cy/cl, z:cz/cl };
+  }
+  var aLen = Math.sqrt(axis.x*axis.x + axis.y*axis.y + axis.z*axis.z) || 1;
+  axis = {x:axis.x/aLen, y:axis.y/aLen, z:axis.z/aLen};
+
+  for (var step = 0; step < 3000; step++){
+    var speed = Math.sqrt(vx*vx + vy*vy + vz*vz);
+    if (speed < 0.05 && (rolling || y <= BALL_RADIUS_FT*M_PER_FT + 0.001)) break;
+
+    if (!rolling){
+      // Drag
+      var dragMag = 0.5 * AIR_DENSITY * DRAG_CD * BALL_AREA * speed * speed / BALL_MASS_KG;
+      var ax = -dragMag * (vx/speed), ay = -dragMag * (vy/speed), az = -dragMag * (vz/speed);
+
+      // Magnus: F = S * (omega x v). Cross product of spin axis and velocity.
+      var S = 0.5 * AIR_DENSITY * BALL_AREA * BALL_RADIUS_M * 0.28;
+      var wx = axis.x * omega, wy = axis.y * omega, wz = axis.z * omega;
+      var mx = (wy*vz - wz*vy), my = (wz*vx - wx*vz), mz = (wx*vy - wy*vx);
+      ax += S * mx / BALL_MASS_KG;
+      ay += S * my / BALL_MASS_KG;
+      az += S * mz / BALL_MASS_KG;
+
+      ay -= GRAVITY;
+
+      vx += ax * DT; vy += ay * DT; vz += az * DT;
+    } else {
+      var hs = Math.sqrt(vx*vx + vz*vz);
+      if (hs > 0.01){
+        var dec = Math.min(hs, ROLL_DECEL * DT);
+        vx -= dec * (vx/hs); vz -= dec * (vz/hs);
+      }
+      vy = 0;
+    }
+
+    x += vx * DT; y += vy * DT; z += vz * DT;
+    t += DT;
+
+    var xFt = x * FT_PER_M, yFt = y * FT_PER_M, zFt = z * FT_PER_M;
+
+    // Net collision: plane at z=0, height tapers from post to center.
+    if (!crossedNet && pts.length > 0){
+      var prevZ = pts[pts.length-1].z;
+      if ((prevZ > 0 && zFt <= 0) || (prevZ < 0 && zFt >= 0)){
+        var netH = netHeightAt(xFt);
+        if (yFt < netH && Math.abs(xFt) < NET_HALF_W){
+          netted = true;
+          pts.push({x:xFt, y:yFt, z:0, t:t});
+          break;
+        }
+        crossedNet = true;
+      }
+    }
+
+    // Ground
+    var groundY = BALL_RADIUS_FT;
+    if (yFt <= groundY){
+      if (!landing) landing = {x:xFt, z:zFt, t:t};
+      y = groundY * M_PER_FT;
+      bounces++;
+      bounceEvents.push({ t:t, strength: Math.min(1, Math.abs(vy) / 12) });
+      if (Math.abs(vy) < MIN_BOUNCE_MS || bounces > 6){
+        rolling = true; vy = 0;
+      } else {
+        vy = -vy * COR_COURT;
+        // Topspin kicks the ball forward off the bounce, slice keeps it low/skiddy.
+        var spinKick = (omega > 0) ? 1.06 : 0.94;
+        vx *= FRICTION_COURT * spinKick;
+        vz *= FRICTION_COURT * spinKick;
+        omega *= 0.6;
+      }
+      yFt = groundY;
+    }
+
+    pts.push({x:xFt, y:yFt, z:zFt, t:t});
+    if (t > 8) break;
+  }
+
+  return { pts:pts, landing:landing, netted:netted, flightSec:t, bounceEvents:bounceEvents };
+}
+
+function netHeightAt(xFt){
+  var tt = Math.min(1, Math.abs(xFt) / NET_HALF_W);
+  return NET_H_CENTER + (NET_H_POST - NET_H_CENTER) * tt;
+}
+
+/* Solve a launch vector so a shot from `start` lands on `target`.
+   Iteratively corrects elevation like the derby pitch solver. */
+function planShot(target, speedMph, spinRpm, start){
+  start = start || { x:0, y:3.2, z:-COURT_LEN_HALF + 2 };
+  var dx = target.x - start.x, dz = target.z - start.z;
+  var horiz = Math.sqrt(dx*dx + dz*dz) || 0.01;
+  var elev = 14; // starting guess, degrees
+
+  var plan = null;
+  for (var i = 0; i < 14; i++){
+    var rad = elev * Math.PI / 180;
+    var dir = { x: dx/horiz * Math.cos(rad), y: Math.sin(rad), z: dz/horiz * Math.cos(rad) };
+    plan = simulateBall(start, dir, speedMph, spinRpm, null);
+    if (!plan.landing) { elev += 2; continue; }
+    var landedDist = Math.sqrt(Math.pow(plan.landing.x - start.x, 2) + Math.pow(plan.landing.z - start.z, 2));
+    var err = horiz - landedDist;
+    if (Math.abs(err) < 0.6) break;
+    elev += err * 0.16;
+    elev = Math.max(4, Math.min(38, elev));
+  }
+  plan.start = start;
+  plan.elev = elev;
+  return plan;
+}
+
+// Backwards-compatible alias for the ball machine.
+function planFeed(target, speedMph, spinRpm){
+  return planShot(target, speedMph, spinRpm, null);
+}
+
+/* Where is the ball at time t along a flight? */
+function ballPositionAt(flight, tSec){
+  var pts = flight.pts;
+  if (!pts.length) return null;
+  if (tSec <= 0) return pts[0];
+  if (tSec >= pts[pts.length-1].t) return pts[pts.length-1];
+  var idx = Math.min(pts.length-1, Math.floor(tSec / DT));
+  return pts[idx];
+}
+
+/* Find the moment the feed reaches the player's contact zone — that's the
+   ideal swing time. Looks for when the ball crosses PLAYER_Z at a
+   reachable height, preferring the post-bounce rise for groundstrokes. */
+function findContactMoment(flight){
+  var pts = flight.pts;
+  for (var i = 1; i < pts.length; i++){
+    if (pts[i-1].z < PLAYER_Z && pts[i].z >= PLAYER_Z){
+      return { t:pts[i].t, x:pts[i].x, y:pts[i].y, z:pts[i].z };
+    }
+  }
+  // Ball never got that deep (short feed) — use its apex after the bounce.
+  var best = null;
+  for (var j = 0; j < pts.length; j++){
+    if (pts[j].z > 10 && (!best || pts[j].z > best.z)) best = pts[j];
+  }
+  return best ? { t:best.t, x:best.x, y:best.y, z:best.z } : null;
+}
+
+/* =========================================================================
+   THREE.JS SCENE
+   ========================================================================= */
+var canvas = document.getElementById('court-canvas');
+var renderer = new THREE.WebGLRenderer({ canvas:canvas, antialias:true, alpha:false, powerPreference:'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.62;  // physical sky is bright; ACES needs pulling back
+// Physically correct falloff makes light intensities behave like real units,
+// which is most of what separates "lit" from "washed out" on PBR materials.
+renderer.physicallyCorrectLights = true;
+
+/* Quality tiers. Post-processing costs frames, and frames matter here because
+   input latency is part of the gameplay — so this is switchable. */
+var QUALITY = 'high';   // 'high' | 'performance'
+
+var scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8FC3E8);
+scene.fog = new THREE.Fog(0xB0D2E8, 180, 520);
+
+var camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1500);
+var PLAYER_CAM_HEIGHT = 5.4;
+camera.position.set(0, PLAYER_CAM_HEIGHT, PLAYER_Z + 6);
+var currentLook = new THREE.Vector3(0, 2.2, -20);
+camera.lookAt(currentLook);
+
+/* =========================================================================
+   ENVIRONMENT MAP
+   PBR materials need something to reflect. Without an environment they're lit
+   only by direct lights, which is exactly what makes surfaces read as flat
+   plastic. A cheap procedural sky, run through PMREM, grounds every material
+   in the scene — this is the single highest-impact realism change.
+   ========================================================================= */
+function buildEnvironment(){
+  var c = document.createElement('canvas');
+  c.width = 512; c.height = 256;
+  var g = c.getContext('2d');
+
+  var grad = g.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0.00, '#1E4C7A');
+  grad.addColorStop(0.35, '#6FA3CC');
+  grad.addColorStop(0.52, '#C4D8E4');
+  grad.addColorStop(0.56, '#8FA88C');   // horizon line into ground bounce
+  grad.addColorStop(1.00, '#3E5540');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 512, 256);
+
+  // Sun disc + glow — gives specular highlights something to catch.
+  var sunX = 120, sunY = 60;
+  var glow = g.createRadialGradient(sunX, sunY, 2, sunX, sunY, 90);
+  glow.addColorStop(0, 'rgba(255,248,225,1)');
+  glow.addColorStop(0.15, 'rgba(255,240,205,0.75)');
+  glow.addColorStop(1, 'rgba(255,235,200,0)');
+  g.fillStyle = glow;
+  g.fillRect(sunX - 90, sunY - 90, 180, 180);
+
+  // Soft cloud banding for a less sterile sky reflection.
+  for (var i = 0; i < 26; i++){
+    var cx = Math.random() * 512, cy = 20 + Math.random() * 90;
+    var rw = 30 + Math.random() * 80, rh = 6 + Math.random() * 14;
+    var cg = g.createRadialGradient(cx, cy, 0, cx, cy, rw);
+    cg.addColorStop(0, 'rgba(255,255,255,' + (0.15 + Math.random()*0.2).toFixed(2) + ')');
+    cg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = cg;
+    g.save();
+    g.translate(cx, cy); g.scale(1, rh/rw); g.translate(-cx, -cy);
+    g.beginPath(); g.arc(cx, cy, rw, 0, Math.PI*2); g.fill();
+    g.restore();
+  }
+
+  var tex = new THREE.CanvasTexture(c);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.encoding = THREE.sRGBEncoding;
+
+  var pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  var envRT = pmrem.fromEquirectangular(tex);
+  scene.environment = envRT.texture;
+  pmrem.dispose();
+  return tex;
+}
+
+/* Procedural normal map from value noise. Surfaces with no normal detail read
+   as painted-on; even subtle bumps let light break up across a surface. */
+function makeNormalMap(size, bumpScale, frequency){
+  size = size || 256;
+  bumpScale = bumpScale === undefined ? 1.6 : bumpScale;
+  frequency = frequency || 0.35;
+
+  var heights = new Float32Array(size * size);
+  for (var i = 0; i < size * size; i++) heights[i] = Math.random();
+
+  // Cheap smoothing pass so it's grain, not television static.
+  var smoothed = new Float32Array(size * size);
+  for (var y = 0; y < size; y++){
+    for (var x = 0; x < size; x++){
+      var sum = 0, n = 0;
+      for (var dy = -1; dy <= 1; dy++){
+        for (var dx = -1; dx <= 1; dx++){
+          var sx = (x + dx + size) % size, sy = (y + dy + size) % size;
+          sum += heights[sy * size + sx]; n++;
+        }
+      }
+      smoothed[y * size + x] = sum / n;
+    }
+  }
+
+  var c = document.createElement('canvas');
+  c.width = c.height = size;
+  var g = c.getContext('2d');
+  var img = g.createImageData(size, size);
+
+  for (var yy = 0; yy < size; yy++){
+    for (var xx = 0; xx < size; xx++){
+      var l = smoothed[yy * size + ((xx - 1 + size) % size)];
+      var r = smoothed[yy * size + ((xx + 1) % size)];
+      var u = smoothed[((yy - 1 + size) % size) * size + xx];
+      var d = smoothed[((yy + 1) % size) * size + xx];
+
+      var nx = (l - r) * bumpScale;
+      var ny = (u - d) * bumpScale;
+      var nz = frequency;
+      var len = Math.sqrt(nx*nx + ny*ny + nz*nz) || 1;
+
+      var idx = (yy * size + xx) * 4;
+      img.data[idx]     = ((nx/len) * 0.5 + 0.5) * 255;
+      img.data[idx + 1] = ((ny/len) * 0.5 + 0.5) * 255;
+      img.data[idx + 2] = ((nz/len) * 0.5 + 0.5) * 255;
+      img.data[idx + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+
+  var tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+function resizeRenderer(){
+  var w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+
+  if (composer){
+    var dpr = renderer.getPixelRatio();
+    composer.setSize(w, h);
+    if (bloomPass) bloomPass.setSize(w * dpr, h * dpr);
+    if (ssaoPass) ssaoPass.setSize(w * dpr, h * dpr);
+    if (fxaaPass){
+      fxaaPass.material.uniforms['resolution'].value.x = 1 / (w * dpr);
+      fxaaPass.material.uniforms['resolution'].value.y = 1 / (h * dpr);
+    }
+  }
+}
+
+/* --- Sky ---
+   Real atmospheric scattering (Rayleigh + Mie) rather than a painted gradient.
+   This is what makes the light feel like it's coming from an actual sky: the
+   horizon warms, the zenith deepens, and the sun has real aureole falloff.
+   The same sky then drives the environment map AND the directional light, so
+   sun angle, sky colour and reflections all agree with each other. */
+var SUN_ELEVATION_DEG = 17;    // low sun = long shadows, warm light
+var SUN_AZIMUTH_DEG   = 152;
+
+var sky = new THREE.Sky();
+sky.scale.setScalar(12000);
+scene.add(sky);
+
+var skyUniforms = sky.material.uniforms;
+skyUniforms['turbidity'].value = 4.2;         // atmospheric haze
+skyUniforms['rayleigh'].value = 2.1;          // blue scattering
+skyUniforms['mieCoefficient'].value = 0.006;  // forward-scatter around the sun
+skyUniforms['mieDirectionalG'].value = 0.82;
+
+var sunVector = new THREE.Vector3();
+function positionSun(){
+  var phi = THREE.MathUtils.degToRad(90 - SUN_ELEVATION_DEG);
+  var theta = THREE.MathUtils.degToRad(SUN_AZIMUTH_DEG);
+  sunVector.setFromSphericalCoords(1, phi, theta);
+  skyUniforms['sunPosition'].value.copy(sunVector);
+}
+positionSun();
+
+/* Environment map generated FROM the sky, so reflections match the actual
+   atmosphere instead of an unrelated painted texture. */
+function buildEnvironmentFromSky(){
+  var pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+
+  var envScene = new THREE.Scene();
+  var envSky = new THREE.Sky();
+  envSky.scale.setScalar(12000);
+  var eu = envSky.material.uniforms;
+  eu['turbidity'].value = skyUniforms['turbidity'].value;
+  eu['rayleigh'].value = skyUniforms['rayleigh'].value;
+  eu['mieCoefficient'].value = skyUniforms['mieCoefficient'].value;
+  eu['mieDirectionalG'].value = skyUniforms['mieDirectionalG'].value;
+  eu['sunPosition'].value.copy(sunVector);
+  envScene.add(envSky);
+
+  // A large dim ground plane so the lower hemisphere bounces earth tones
+  // rather than pure black — objects lit only from above look pasted-on.
+  var groundBounce = new THREE.Mesh(
+    new THREE.SphereGeometry(9000, 16, 8, 0, Math.PI*2, Math.PI/2, Math.PI/2),
+    new THREE.MeshBasicMaterial({ color:0x4C5A48, side:THREE.BackSide })
+  );
+  envScene.add(groundBounce);
+
+  var rt = pmrem.fromScene(envScene, 0.04);
+  scene.environment = rt.texture;
+  pmrem.dispose();
+}
+buildEnvironmentFromSky();
+
+// Exponential fog tuned to the horizon colour — linear fog has a visible
+// "wall" that reads as fake.
+scene.fog = new THREE.FogExp2(0xBFD2DE, 0.0016);
+
+/* --- Lights ---
+   Intensities are in physical units now (physicallyCorrectLights), so these
+   numbers look large compared to the old arbitrary ones. */
+// Hemisphere is dialled back because the sky-derived environment map is now
+// doing most of the ambient work — doubling up washes everything out.
+var hemiLight = new THREE.HemisphereLight(0xAFCCE4, 0x54604A, 0.55);
+scene.add(hemiLight);
+
+// Warm, low sun matched to the sky's actual sun vector.
+var sun = new THREE.DirectionalLight(0xFFE6C4, 3.1);
+sun.position.copy(sunVector).multiplyScalar(180);
+sun.castShadow = true;
+sun.shadow.mapSize.width = 4096;
+sun.shadow.mapSize.height = 4096;
+sun.shadow.camera.near = 20;
+sun.shadow.camera.far = 400;
+// Tight frustum around the playing area — a wide frustum wastes texel density
+// and is why large-scene shadows go soft and blocky.
+sun.shadow.camera.left = -62;
+sun.shadow.camera.right = 62;
+sun.shadow.camera.top = 72;
+sun.shadow.camera.bottom = -72;
+sun.shadow.camera.far = 500;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.025;
+sun.shadow.radius = 1.1;
+scene.add(sun);
+scene.add(sun.target);
+
+// Cool fill from the opposite side so shadowed faces aren't dead black.
+var fill = new THREE.DirectionalLight(0xB6CFE8, 0.35);
+fill.position.set(60, 50, 70);
+scene.add(fill);
+
+/* --- Court surface textures --- */
+function makeCourtTexture(baseHex, speckHex){
+  var S = 2048;
+  var c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  var g = c.getContext('2d');
+  g.fillStyle = baseHex; g.fillRect(0, 0, S, S);
+
+  // Broad tonal blotches — real acrylic courts are never one flat colour.
+  // This large-scale variation is most of what stops a surface reading as
+  // vinyl wrap.
+  for (var b = 0; b < 180; b++){
+    var bx = Math.random()*S, by = Math.random()*S;
+    var br = 120 + Math.random()*440;
+    var bg = g.createRadialGradient(bx, by, 0, bx, by, br);
+    var dark = Math.random() < 0.5;
+    bg.addColorStop(0, dark ? 'rgba(0,0,0,0.055)' : 'rgba(255,255,255,0.045)');
+    bg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = bg;
+    g.fillRect(bx-br, by-br, br*2, br*2);
+  }
+
+  // Squeegee / roller streaks from resurfacing.
+  g.globalAlpha = 0.03;
+  for (var st = 0; st < 120; st++){
+    g.strokeStyle = Math.random() < 0.5 ? '#000' : '#fff';
+    g.lineWidth = 8 + Math.random()*44;
+    var sy = Math.random()*S;
+    g.beginPath();
+    g.moveTo(0, sy);
+    g.bezierCurveTo(680, sy + (Math.random()-0.5)*56, 1360, sy + (Math.random()-0.5)*56, S, sy + (Math.random()-0.5)*36);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+
+  // Fine aggregate grain.
+  for (var i = 0; i < 168000; i++){
+    g.fillStyle = speckHex;
+    g.globalAlpha = 0.025 + Math.random() * 0.075;
+    g.fillRect(Math.random()*S, Math.random()*S, 1.4, 1.4);
+  }
+  // Darker grit specks for depth.
+  for (var j = 0; j < 64000; j++){
+    g.fillStyle = '#000';
+    g.globalAlpha = 0.02 + Math.random() * 0.05;
+    g.fillRect(Math.random()*S, Math.random()*S, 1.2, 1.2);
+  }
+  g.globalAlpha = 1;
+
+  var tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  tex.encoding = THREE.sRGBEncoding;
+  return tex;
+}
+
+/* Roughness variation map — uniform roughness is a dead giveaway of CG.
+   Real surfaces have patches that catch light differently: worn areas polish
+   up, weathered areas go matte. */
+function makeRoughnessMap(size, base, variation){
+  size = size || 512;
+  var c = document.createElement('canvas');
+  c.width = c.height = size;
+  var g = c.getContext('2d');
+  var v = Math.round(base * 255);
+  g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+  g.fillRect(0, 0, size, size);
+
+  for (var i = 0; i < 140; i++){
+    var x = Math.random()*size, y = Math.random()*size;
+    var r = 20 + Math.random()*110;
+    var delta = (Math.random() - 0.5) * variation * 255;
+    var col = Math.max(0, Math.min(255, v + delta));
+    var grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, 'rgba(' + col + ',' + col + ',' + col + ',0.5)');
+    grad.addColorStop(1, 'rgba(' + col + ',' + col + ',' + col + ',0)');
+    g.fillStyle = grad;
+    g.fillRect(x-r, y-r, r*2, r*2);
+  }
+  var tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+var innerTex = makeCourtTexture('#2C5F80', '#78A9C4');  // desaturated hard-court blue
+var outerTex = makeCourtTexture('#3A6449', '#78A47E');  // muted surround green
+innerTex.repeat.set(3, 5);
+outerTex.repeat.set(7, 10);
+
+// Shared surface detail: fine acrylic grit. Real hard courts have a sandy
+// texture that catches light — without it the surface reads as painted paper.
+var courtNormal = makeNormalMap(1024, 2.2, 0.30);
+courtNormal.repeat.set(34, 54);
+courtNormal.anisotropy = renderer.capabilities.getMaxAnisotropy();
+var apronNormal = makeNormalMap(1024, 2.6, 0.28);
+apronNormal.repeat.set(48, 70);
+apronNormal.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+var courtRough = makeRoughnessMap(1024, 0.68, 0.32);
+courtRough.repeat.set(3, 5);
+courtRough.anisotropy = renderer.capabilities.getMaxAnisotropy();
+var apronRough = makeRoughnessMap(1024, 0.9, 0.2);
+apronRough.repeat.set(7, 10);
+apronRough.anisotropy = renderer.capabilities.getMaxAnisotropy();
+
+/* Outer surround apron */
+var apron = new THREE.Mesh(
+  new THREE.PlaneGeometry(140, 220),
+  new THREE.MeshStandardMaterial({
+    map:outerTex, normalMap:apronNormal,
+    roughnessMap:apronRough,
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughness:1.0, metalness:0, envMapIntensity:0.55
+  })
+);
+apron.rotation.x = -Math.PI / 2;
+apron.position.y = -0.02;
+apron.receiveShadow = true;
+scene.add(apron);
+
+/* Inner playing rectangle (doubles court + a small run-off) */
+var innerCourt = new THREE.Mesh(
+  new THREE.PlaneGeometry(DOUBLES_HALF_W*2 + 18, COURT_LEN_HALF*2 + 42),
+  new THREE.MeshStandardMaterial({
+    map:innerTex, normalMap:courtNormal,
+    roughnessMap:courtRough,
+    normalScale: new THREE.Vector2(0.5, 0.5),
+    roughness:1.0, metalness:0, envMapIntensity:0.9
+  })
+);
+innerCourt.rotation.x = -Math.PI / 2;
+innerCourt.position.y = 0;
+innerCourt.receiveShadow = true;
+scene.add(innerCourt);
+
+/* --- Court lines ---
+   Slightly rough, faintly raised paint rather than pure white decals. */
+var lineMat = new THREE.MeshStandardMaterial({
+  color:0xE4EAEC, roughness:0.55, metalness:0, envMapIntensity:0.8
+});
+function addLine(x, z, w, l){
+  var m = new THREE.Mesh(new THREE.PlaneGeometry(w, l), lineMat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.set(x, 0.012, z);
+  scene.add(m);
+  return m;
+}
+var LW = 0.33; // 4in lines
+
+// Baselines
+addLine(0, COURT_LEN_HALF, DOUBLES_HALF_W*2, LW);
+addLine(0, -COURT_LEN_HALF, DOUBLES_HALF_W*2, LW);
+// Doubles sidelines
+addLine(-DOUBLES_HALF_W, 0, LW, COURT_LEN_HALF*2);
+addLine(DOUBLES_HALF_W, 0, LW, COURT_LEN_HALF*2);
+// Singles sidelines
+addLine(-SINGLES_HALF_W, 0, LW, COURT_LEN_HALF*2);
+addLine(SINGLES_HALF_W, 0, LW, COURT_LEN_HALF*2);
+// Service lines
+addLine(0, SERVICE_LINE_Z, SINGLES_HALF_W*2, LW);
+addLine(0, -SERVICE_LINE_Z, SINGLES_HALF_W*2, LW);
+// Center service line
+addLine(0, 0, LW, SERVICE_LINE_Z*2);
+// Center marks on baselines
+addLine(0, COURT_LEN_HALF - 0.5, LW, 1.0);
+addLine(0, -COURT_LEN_HALF + 0.5, LW, 1.0);
+
+/* --- Net --- */
+var netGroup = new THREE.Group();
+var netCanvas = document.createElement('canvas');
+netCanvas.width = 128; netCanvas.height = 128;
+var nctx = netCanvas.getContext('2d');
+nctx.clearRect(0, 0, 128, 128);
+nctx.strokeStyle = 'rgba(20,26,30,0.85)';
+nctx.lineWidth = 2;
+for (var i = 0; i <= 128; i += 8){
+  nctx.beginPath(); nctx.moveTo(i, 0); nctx.lineTo(i, 128); nctx.stroke();
+  nctx.beginPath(); nctx.moveTo(0, i); nctx.lineTo(128, i); nctx.stroke();
+}
+var netTex = new THREE.CanvasTexture(netCanvas);
+netTex.wrapS = netTex.wrapT = THREE.RepeatWrapping;
+netTex.repeat.set(42, 4);
+
+var netMesh = new THREE.Mesh(
+  new THREE.PlaneGeometry(NET_HALF_W*2, NET_H_POST, 32, 1),
+  new THREE.MeshBasicMaterial({ map:netTex, transparent:true, side:THREE.DoubleSide, alphaTest:0.15 })
+);
+// Sag the net toward the center by shifting vertices down proportionally.
+var npos = netMesh.geometry.attributes.position;
+for (var vi = 0; vi < npos.count; vi++){
+  var vx = npos.getX(vi), vy = npos.getY(vi);
+  var sag = (NET_H_POST - netHeightAt(vx));
+  if (vy > 0) npos.setY(vi, vy - sag);
+}
+npos.needsUpdate = true;
+netMesh.position.set(0, NET_H_POST/2, 0);
+netGroup.add(netMesh);
+
+// White net band along the top
+var bandGeo = new THREE.PlaneGeometry(NET_HALF_W*2, 0.42, 32, 1);
+var bpos = bandGeo.attributes.position;
+for (var bi = 0; bi < bpos.count; bi++){
+  var bx = bpos.getX(bi);
+  bpos.setY(bi, bpos.getY(bi) + netHeightAt(bx) - 0.21);
+}
+bpos.needsUpdate = true;
+var band = new THREE.Mesh(bandGeo, new THREE.MeshStandardMaterial({ color:0xF4F7F8, roughness:0.8, side:THREE.DoubleSide }));
+band.position.set(0, 0, 0);
+netGroup.add(band);
+
+// Posts
+var postMat = new THREE.MeshStandardMaterial({ color:0x2A3238, roughness:0.6, metalness:0.3 });
+[-NET_HALF_W, NET_HALF_W].forEach(function(px){
+  var post = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, NET_H_POST + 0.4, 12), postMat);
+  post.position.set(px, (NET_H_POST + 0.4)/2, 0);
+  post.castShadow = true;
+  netGroup.add(post);
+});
+scene.add(netGroup);
+
+/* --- Ball machine --- */
+var machine = new THREE.Group();
+var machBody = new THREE.Mesh(
+  new THREE.BoxGeometry(2.2, 2.4, 1.8),
+  new THREE.MeshStandardMaterial({ color:0x1E2A32, roughness:0.7, metalness:0.15 })
+);
+machBody.position.y = 1.5;
+machBody.castShadow = true;
+machine.add(machBody);
+var machBarrel = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.55, 0.55, 1.2, 16),
+  new THREE.MeshStandardMaterial({ color:0x111A20, roughness:0.5, metalness:0.4 })
+);
+machBarrel.rotation.x = Math.PI / 2 - 0.24;
+machBarrel.position.set(0, 2.6, 0.5);
+machine.add(machBarrel);
+var machHopper = new THREE.Mesh(
+  new THREE.CylinderGeometry(1.3, 0.9, 1.1, 16),
+  new THREE.MeshStandardMaterial({ color:0x24323A, roughness:0.8 })
+);
+machHopper.position.y = 3.3;
+machine.add(machHopper);
+var machLegs = new THREE.Mesh(
+  new THREE.BoxGeometry(2.4, 0.3, 2.0),
+  new THREE.MeshStandardMaterial({ color:0x161E24, roughness:0.8 })
+);
+machLegs.position.y = 0.18;
+machine.add(machLegs);
+machine.position.set(0, 0, -COURT_LEN_HALF + 2);
+scene.add(machine);
+
+/* --- Opponent figure (rally mode) --- */
+var opponentGroup = new THREE.Group();
+var oppShirtMat = new THREE.MeshStandardMaterial({ color:0xD84A3A, roughness:0.8 });
+var oppSkinMat = new THREE.MeshStandardMaterial({ color:0xC89878, roughness:0.9 });
+var oppShortMat = new THREE.MeshStandardMaterial({ color:0x1E2A32, roughness:0.85 });
+
+var oppTorso = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.1, 0.85), oppShirtMat);
+oppTorso.position.y = 4.0;
+oppTorso.castShadow = true;
+opponentGroup.add(oppTorso);
+
+var oppHead = new THREE.Mesh(new THREE.SphereGeometry(0.52, 14, 12), oppSkinMat);
+oppHead.position.y = 5.5;
+oppHead.castShadow = true;
+opponentGroup.add(oppHead);
+
+var oppHips = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 0.8), oppShortMat);
+oppHips.position.y = 2.75;
+opponentGroup.add(oppHips);
+
+[-0.42, 0.42].forEach(function(lx){
+  var leg = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 2.4, 8), oppSkinMat);
+  leg.position.set(lx, 1.4, 0);
+  leg.castShadow = true;
+  opponentGroup.add(leg);
+});
+
+// Racket arm — swings when they hit.
+var oppArm = new THREE.Group();
+var oppUpperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.15, 1.5, 8), oppSkinMat);
+oppUpperArm.position.y = -0.75;
+oppArm.add(oppUpperArm);
+var oppRacket = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.05, 8, 20), new THREE.MeshStandardMaterial({ color:0x14181C, roughness:0.5, metalness:0.4 }));
+oppRacket.position.y = -1.9;
+oppRacket.scale.set(1, 1.25, 1);
+oppArm.add(oppRacket);
+oppArm.position.set(0.85, 4.7, 0);
+opponentGroup.add(oppArm);
+
+opponentGroup.position.set(0, 0, -COURT_LEN_HALF + 4);
+opponentGroup.visible = false;
+scene.add(opponentGroup);
+
+var oppSwingStart = 0;
+var OPP_SWING_MS = 380;
+
+/* --- Surroundings ---
+   An empty green plane behind the fence is a big part of what reads as
+   "unfinished demo". Real depth cues (stands, poles, treeline, distant
+   skyline) cost almost nothing and do a lot. */
+var surroundings = new THREE.Group();
+scene.add(surroundings);
+
+// Bleachers behind both baselines.
+var standMat = new THREE.MeshStandardMaterial({ color:0x6E7378, roughness:0.85, envMapIntensity:0.6 });
+var seatMat = new THREE.MeshStandardMaterial({ color:0x2C4A63, roughness:0.7, envMapIntensity:0.6 });
+
+function buildStand(zPos, flip){
+  var g = new THREE.Group();
+  for (var row = 0; row < 6; row++){
+    var riser = new THREE.Mesh(new THREE.BoxGeometry(76, 1.5, 3.2), standMat);
+    riser.position.set(0, 1.0 + row * 1.5, (flip ? -1 : 1) * (row * 3.2));
+    riser.castShadow = true; riser.receiveShadow = true;
+    g.add(riser);
+
+    var seats = new THREE.Mesh(new THREE.BoxGeometry(74, 0.9, 1.5), seatMat);
+    seats.position.set(0, 2.1 + row * 1.5, (flip ? -1 : 1) * (row * 3.2 - 0.6));
+    g.add(seats);
+  }
+  g.position.set(0, 0, zPos);
+  return g;
+}
+surroundings.add(buildStand(-COURT_LEN_HALF - 30, true));
+surroundings.add(buildStand(COURT_LEN_HALF + 30, false));
+
+// Floodlight poles.
+var poleMat = new THREE.MeshStandardMaterial({ color:0x9AA0A6, roughness:0.45, metalness:0.75, envMapIntensity:1.1 });
+var fixtureMat = new THREE.MeshStandardMaterial({
+  color:0xE8EDF0, roughness:0.3, metalness:0.4,
+  emissive:0xFFF6E0, emissiveIntensity:0.35, envMapIntensity:1.0
+});
+[[-52, -34], [52, -34], [-52, 34], [52, 34]].forEach(function(p){
+  var g = new THREE.Group();
+  var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.8, 42, 10), poleMat);
+  pole.position.y = 21;
+  pole.castShadow = true;
+  g.add(pole);
+  var head = new THREE.Mesh(new THREE.BoxGeometry(6, 2.4, 1.4), fixtureMat);
+  head.position.set(0, 42, p[0] > 0 ? -0.9 : 0.9);
+  head.lookAt(new THREE.Vector3(0, 0, 0));
+  g.add(head);
+  g.position.set(p[0], 0, p[1]);
+  surroundings.add(g);
+});
+
+// Treeline outside the fence. Stacked perfect spheres read as obviously CG,
+// so each canopy is several irregular, randomly-rotated and squashed lobes
+// with per-tree colour jitter — organic silhouettes matter more than polycount.
+var trunkMat = new THREE.MeshStandardMaterial({ color:0x413528, roughness:0.96, envMapIntensity:0.3 });
+
+function makeFoliageMat(){
+  var h = 0.24 + Math.random() * 0.06;          // green hue band
+  var s = 0.28 + Math.random() * 0.22;
+  var l = 0.13 + Math.random() * 0.13;
+  var col = new THREE.Color().setHSL(h, s, l);
+  return new THREE.MeshStandardMaterial({
+    color: col, roughness: 0.92, metalness: 0,
+    envMapIntensity: 0.35, flatShading: true
+  });
+}
+
+for (var t = 0; t < 54; t++){
+  var side = Math.random() < 0.5 ? -1 : 1;
+  var alongZ = (Math.random() - 0.5) * 250;
+  var outX = side * (70 + Math.random() * 60);
+  if (Math.random() < 0.42){
+    outX = (Math.random() - 0.5) * 200;
+    alongZ = (Math.random() < 0.5 ? -1 : 1) * (80 + Math.random() * 60);
+  }
+
+  var h = 16 + Math.random() * 20;
+  var tg = new THREE.Group();
+  var fm = makeFoliageMat();
+
+  var trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.95, h * 0.5, 6), trunkMat);
+  trunk.position.y = h * 0.25;
+  trunk.rotation.z = (Math.random() - 0.5) * 0.12;
+  trunk.castShadow = true;
+  tg.add(trunk);
+
+  var lobes = 4 + Math.floor(Math.random() * 3);
+  for (var b = 0; b < lobes; b++){
+    var lr = (h * 0.26) * (0.65 + Math.random() * 0.5);
+    var lobe = new THREE.Mesh(new THREE.IcosahedronGeometry(lr, 0), fm);
+    var ang = (b / lobes) * Math.PI * 2 + Math.random();
+    var rad = lr * (0.3 + Math.random() * 0.5);
+    lobe.position.set(
+      Math.cos(ang) * rad,
+      h * 0.55 + Math.random() * h * 0.32,
+      Math.sin(ang) * rad
+    );
+    lobe.rotation.set(Math.random()*3, Math.random()*3, Math.random()*3);
+    lobe.scale.set(1, 0.72 + Math.random()*0.35, 1);
+    lobe.castShadow = true;
+    tg.add(lobe);
+  }
+  tg.position.set(outX, 0, alongZ);
+  tg.rotation.y = Math.random() * Math.PI * 2;
+  surroundings.add(tg);
+}
+
+// Distant skyline, sitting in the fog for atmospheric depth.
+var bldgMats = [
+  new THREE.MeshStandardMaterial({ color:0x6B7280, roughness:0.8, envMapIntensity:0.5 }),
+  new THREE.MeshStandardMaterial({ color:0x5A6472, roughness:0.85, envMapIntensity:0.5 }),
+  new THREE.MeshStandardMaterial({ color:0x7A8290, roughness:0.75, envMapIntensity:0.5 })
+];
+for (var bi = 0; bi < 26; bi++){
+  var bw = 16 + Math.random() * 30;
+  var bh = 28 + Math.random() * 85;
+  var bd = 16 + Math.random() * 30;
+  var bldg = new THREE.Mesh(
+    new THREE.BoxGeometry(bw, bh, bd),
+    bldgMats[Math.floor(Math.random() * bldgMats.length)]
+  );
+  var ang = Math.random() * Math.PI * 2;
+  var dist = 250 + Math.random() * 210;
+  bldg.position.set(Math.cos(ang) * dist, bh/2, Math.sin(ang) * dist);
+  bldg.rotation.y = Math.random() * Math.PI;
+  surroundings.add(bldg);
+}
+
+/* --- Fence / backdrop ---
+   Chain-link with real posts and rails. The mesh texture is drawn as an actual
+   diamond weave with highlight/shadow on each wire so it catches the sun,
+   rather than a flat grid of lines. */
+function makeChainLinkTexture(){
+  var c = document.createElement('canvas');
+  c.width = c.height = 128;
+  var g = c.getContext('2d');
+  g.clearRect(0, 0, 128, 128);
+  g.lineCap = 'round';
+
+  function weave(dir, color, width, offset){
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    for (var i = -128; i < 256; i += 16){
+      g.beginPath();
+      g.moveTo(i + offset, dir > 0 ? 0 : 128);
+      g.lineTo(i + 128 + offset, dir > 0 ? 128 : 0);
+      g.stroke();
+    }
+  }
+  // Shadow side first, then the lit wire slightly offset — gives the weave
+  // apparent thickness instead of looking like printed lines.
+  weave(1,  'rgba(12,16,18,0.75)', 3.0, 1.2);
+  weave(-1, 'rgba(12,16,18,0.75)', 3.0, 1.2);
+  weave(1,  'rgba(168,180,188,0.75)', 1.6, 0);
+  weave(-1, 'rgba(168,180,188,0.75)', 1.6, 0);
+
+  var tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return tex;
+}
+
+var chainTex = makeChainLinkTexture();
+var framePostMat = new THREE.MeshStandardMaterial({
+  color:0x8A9299, roughness:0.42, metalness:0.82, envMapIntensity:1.15
+});
+
+function addFenceRun(width, height, x, y, z, rotY){
+  var g = new THREE.Group();
+
+  var tex = chainTex.clone();
+  tex.needsUpdate = true;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(width / 3.2, height / 3.2);
+
+  var mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshStandardMaterial({
+      map: tex, transparent: true, side: THREE.DoubleSide,
+      alphaTest: 0.35, roughness: 0.5, metalness: 0.7,
+      envMapIntensity: 0.9
+    })
+  );
+  mesh.position.y = height / 2;
+  g.add(mesh);
+
+  // Top and bottom rails.
+  [height, 0.35].forEach(function(ry){
+    var rail = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, width, 8), framePostMat);
+    rail.rotation.z = Math.PI / 2;
+    rail.position.y = ry;
+    rail.castShadow = true;
+    g.add(rail);
+  });
+
+  // Vertical posts every ~12ft.
+  var count = Math.max(2, Math.round(width / 12));
+  for (var i = 0; i <= count; i++){
+    var post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, height + 0.5, 8), framePostMat);
+    post.position.set(-width/2 + (width / count) * i, (height + 0.5)/2, 0);
+    post.castShadow = true;
+    g.add(post);
+  }
+
+  g.position.set(x, y, z);
+  g.rotation.y = rotY;
+  scene.add(g);
+  return g;
+}
+
+addFenceRun(124, 13, 0, 0, -COURT_LEN_HALF - 21, 0);
+addFenceRun(124, 13, 0, 0, COURT_LEN_HALF + 21, 0);
+addFenceRun(124, 13, -62, 0, 0, Math.PI/2);
+addFenceRun(124, 13, 62, 0, 0, Math.PI/2);
+
+/* --- Ball ---
+   Tennis felt is matte and fuzzy: high roughness, fine normal detail, almost
+   no specular. The old flat-emissive version read like a plastic bead. */
+var ballNormal = makeNormalMap(128, 3.2, 0.22);
+ballNormal.repeat.set(3, 3);
+
+var ballMat = new THREE.MeshStandardMaterial({
+  color:0xCBD93F,
+  normalMap: ballNormal,
+  normalScale: new THREE.Vector2(0.9, 0.9),
+  roughness:0.94, metalness:0,
+  envMapIntensity:0.55
+});
+var ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS_FT, 24, 18), ballMat);
+ball.castShadow = true;
+ball.visible = false;
+scene.add(ball);
+
+/* Motion trail — cheap, and does a lot for reading ball speed and path. */
+var TRAIL_LEN = 26;
+var trailPositions = new Float32Array(TRAIL_LEN * 3);
+var trailAlphas = new Float32Array(TRAIL_LEN);
+var trailGeo = new THREE.BufferGeometry();
+trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+trailGeo.setAttribute('alpha', new THREE.BufferAttribute(trailAlphas, 1));
+
+var trailMat = new THREE.ShaderMaterial({
+  transparent:true,
+  depthWrite:false,
+  blending:THREE.AdditiveBlending,
+  uniforms:{ uColor:{ value:new THREE.Color(0xE8F56A) } },
+  vertexShader:
+    'attribute float alpha; varying float vAlpha;' +
+    'void main(){ vAlpha = alpha;' +
+    'gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader:
+    'uniform vec3 uColor; varying float vAlpha;' +
+    'void main(){ gl_FragColor = vec4(uColor, vAlpha * 0.5); }'
+});
+var trail = new THREE.Line(trailGeo, trailMat);
+trail.frustumCulled = false;
+trail.visible = false;
+scene.add(trail);
+
+var trailHistory = [];
+
+function pushTrail(pos){
+  trailHistory.push({ x:pos.x, y:pos.y, z:pos.z });
+  if (trailHistory.length > TRAIL_LEN) trailHistory.shift();
+
+  for (var i = 0; i < TRAIL_LEN; i++){
+    var src = trailHistory[Math.min(i, trailHistory.length - 1)] || {x:0,y:0,z:0};
+    trailPositions[i*3]     = src.x;
+    trailPositions[i*3 + 1] = src.y;
+    trailPositions[i*3 + 2] = src.z;
+    trailAlphas[i] = trailHistory.length ? (i / trailHistory.length) : 0;
+  }
+  trailGeo.attributes.position.needsUpdate = true;
+  trailGeo.attributes.alpha.needsUpdate = true;
+  trail.visible = trailHistory.length > 3;
+}
+
+function clearTrail(){
+  trailHistory = [];
+  trail.visible = false;
+}
+
+// Simple contact-shadow blob under the ball so height reads clearly.
+var ballShadow = new THREE.Mesh(
+  new THREE.CircleGeometry(BALL_RADIUS_FT * 1.6, 16),
+  new THREE.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:0.28 })
+);
+ballShadow.rotation.x = -Math.PI / 2;
+ballShadow.visible = false;
+scene.add(ballShadow);
+
+/* --- Contact marker (replaces the racket model) ---
+   We can't know where the racket actually is without positional tracking, and
+   a wrong racket reads worse than none. Instead: a brief flash at the contact
+   point, offset to whichever side the stroke was played on. */
+var CONTACT_SIDE_OFFSET = 2.3;   // ft from body center out to the contact point
+
+var contactFlash = new THREE.Mesh(
+  new THREE.SphereGeometry(0.55, 16, 12),
+  new THREE.MeshBasicMaterial({ color:0xFFF6C8, transparent:true, opacity:0 })
+);
+contactFlash.visible = false;
+scene.add(contactFlash);
+
+var contactRing = new THREE.Mesh(
+  new THREE.RingGeometry(0.5, 0.85, 20),
+  new THREE.MeshBasicMaterial({ color:0xC6F04A, transparent:true, opacity:0, side:THREE.DoubleSide })
+);
+contactRing.visible = false;
+scene.add(contactRing);
+
+var flashStart = 0;
+var FLASH_MS = 260;
+
+/* Which side of the body a stroke is played on. Forehand goes out to the
+   dominant side, backhand crosses to the other. */
+function strokeSideSign(strokeType){
+  var dom = state.handedness === 'right' ? 1 : -1;
+  if (strokeType === 'backhand') return -dom;
+  if (strokeType === 'serve') return dom * 0.4;   // more overhead than lateral
+  return dom;                                     // forehand, volley
+}
+
+function triggerContactFlash(x, y, z){
+  contactFlash.position.set(x, y, z);
+  contactRing.position.set(x, y, z);
+  contactRing.lookAt(camera.position);
+  contactFlash.visible = true;
+  contactRing.visible = true;
+  flashStart = performance.now();
+}
+
+/* Player marker on court (so you can see auto-positioning) */
+var playerMarker = new THREE.Mesh(
+  new THREE.RingGeometry(0.9, 1.25, 24),
+  new THREE.MeshBasicMaterial({ color:0xC6F04A, transparent:true, opacity:0.42, side:THREE.DoubleSide })
+);
+playerMarker.rotation.x = -Math.PI / 2;
+playerMarker.position.set(0, 0.02, PLAYER_Z);
+scene.add(playerMarker);
+
+/* Target zone highlight where the feed will land */
+var zoneMarker = new THREE.Mesh(
+  new THREE.RingGeometry(1.0, 1.5, 24),
+  new THREE.MeshBasicMaterial({ color:0xFAC775, transparent:true, opacity:0.0, side:THREE.DoubleSide })
+);
+zoneMarker.rotation.x = -Math.PI / 2;
+zoneMarker.position.y = 0.02;
+scene.add(zoneMarker);
+
+/* =========================================================================
+   HUD — court map + swing timing
+   ========================================================================= */
+var hudCourt = document.getElementById('hud-court');
+var hudCourtCtx = hudCourt.getContext('2d');
+var hudTiming = document.getElementById('hud-timing');
+var hudTimingCtx = hudTiming.getContext('2d');
+var hudTimingText = document.getElementById('hud-timing-text');
+
+function drawHudCourt(target, landing){
+  var w = hudCourt.width, h = hudCourt.height;
+  var ctx = hudCourtCtx;
+  ctx.clearRect(0, 0, w, h);
+
+  // Court rect: draw only the player's half, net at top.
+  var pad = 10;
+  var cw = w - pad*2, ch = h - pad*2;
+  ctx.fillStyle = '#1D4A6B';
+  ctx.fillRect(pad, pad, cw, ch);
+  ctx.strokeStyle = '#E8F0F4';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(pad, pad, cw, ch);
+
+  // Service line (21ft of 39ft depth from net)
+  var slY = pad + ch * (SERVICE_LINE_Z / COURT_LEN_HALF);
+  ctx.beginPath(); ctx.moveTo(pad, slY); ctx.lineTo(pad+cw, slY); ctx.stroke();
+  // Center service line
+  ctx.beginPath(); ctx.moveTo(pad+cw/2, pad); ctx.lineTo(pad+cw/2, slY); ctx.stroke();
+
+  function toXY(pt){
+    return {
+      px: pad + cw * ((pt.x + SINGLES_HALF_W) / (SINGLES_HALF_W*2)),
+      py: pad + ch * (pt.z / COURT_LEN_HALF)
+    };
+  }
+
+  if (target){
+    var t = toXY(target);
+    ctx.strokeStyle = '#FAC775';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(t.px, t.py, 5, 0, Math.PI*2); ctx.stroke();
+  }
+  if (landing){
+    var l = toXY(landing);
+    ctx.fillStyle = '#C6F04A';
+    ctx.beginPath(); ctx.arc(l.px, l.py, 3.5, 0, Math.PI*2); ctx.fill();
+  }
+
+  // Player position marker on the baseline
+  var ppx = pad + cw * ((state.playerX + SINGLES_HALF_W) / (SINGLES_HALF_W*2));
+  ctx.fillStyle = '#5FB4E8';
+  ctx.fillRect(ppx - 4, pad + ch - 4, 8, 4);
+}
+
+function drawHudTiming(errMs, windowMs){
+  var w = hudTiming.width, h = hudTiming.height;
+  var ctx = hudTimingCtx;
+  ctx.clearRect(0, 0, w, h);
+
+  var cx = w/2, barY = h/2;
+  var scaleMs = Math.max(windowMs * 2.2, 200);
+
+  // Track
+  ctx.fillStyle = '#16232B';
+  ctx.fillRect(8, barY - 7, w - 16, 14);
+  // Good window
+  var halfPx = (windowMs / scaleMs) * (w/2 - 8);
+  ctx.fillStyle = 'rgba(125,194,66,0.35)';
+  ctx.fillRect(cx - halfPx, barY - 7, halfPx*2, 14);
+  // Center line
+  ctx.strokeStyle = '#C6F04A';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(cx, barY - 10); ctx.lineTo(cx, barY + 10); ctx.stroke();
+
+  if (errMs !== null && errMs !== undefined){
+    var px = cx + (errMs / scaleMs) * (w/2 - 8);
+    px = Math.max(8, Math.min(w - 8, px));
+    ctx.fillStyle = Math.abs(errMs) <= windowMs ? '#C6F04A' : '#E8834A';
+    ctx.beginPath();
+    ctx.moveTo(px, barY - 12); ctx.lineTo(px + 5, barY - 20); ctx.lineTo(px - 5, barY - 20);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // Labels
+  ctx.fillStyle = '#5B7280';
+  ctx.font = '9px Oswald';
+  ctx.textAlign = 'left'; ctx.fillText('EARLY', 8, h - 3);
+  ctx.textAlign = 'right'; ctx.fillText('LATE', w - 8, h - 3);
+}
+
+drawHudCourt(null, null);
+drawHudTiming(null, PRESETS.medium.window);
+
+/* =========================================================================
+   SOUND — procedural WebAudio, no assets. A tennis ball off strings is a
+   short high "pock" with a fast decay, quite different from a bat's crack:
+   higher center frequency, less low-end body, shorter tail.
+   ========================================================================= */
+var audioCtx = null;
+var soundEnabled = false;
+var soundBtn = document.getElementById('btn-sound');
+
+soundBtn.onclick = function(){
+  if (!audioCtx){ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+  audioCtx.resume();
+  soundEnabled = !soundEnabled;
+  soundBtn.textContent = soundEnabled ? 'Sound on' : 'Enable sound';
+  soundBtn.className = 'preset-btn' + (soundEnabled ? ' active' : '');
+};
+
+function noiseBuffer(durationSec){
+  var bufferSize = Math.max(1, Math.floor(audioCtx.sampleRate * durationSec));
+  var buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  var data = buffer.getChannelData(0);
+  for (var i = 0; i < bufferSize; i++){ data[i] = Math.random() * 2 - 1; }
+  return buffer;
+}
+
+/* Racket contact — power raises pitch and volume, cleanliness sharpens it.
+   A shank gets a duller, woodier thud from the frame instead of the strings. */
+function playRacketContact(power, cleanliness){
+  if (!soundEnabled || !audioCtx) return;
+  var now = audioCtx.currentTime;
+  power = Math.max(0, Math.min(1, power));
+  cleanliness = Math.max(0, Math.min(1, cleanliness));
+
+  var src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer(0.14);
+  var filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  var centerHz = 900 + cleanliness * 1900 + power * 700;
+  filter.frequency.setValueAtTime(centerHz, now);
+  filter.frequency.exponentialRampToValueAtTime(Math.max(180, centerHz * 0.22), now + 0.11);
+  filter.Q.value = 0.8 + cleanliness * 1.6;
+
+  var gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.18 + power * 0.32, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  src.start();
+
+  // Frame/body tone underneath — louder and lower on a mishit.
+  var osc = audioCtx.createOscillator();
+  osc.type = 'triangle';
+  var bodyHz = 220 - cleanliness * 90;
+  osc.frequency.setValueAtTime(bodyHz, now);
+  osc.frequency.exponentialRampToValueAtTime(bodyHz * 0.55, now + 0.1);
+  var og = audioCtx.createGain();
+  og.gain.setValueAtTime((0.10 + power * 0.14) * (1.25 - cleanliness * 0.8), now);
+  og.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+  osc.connect(og); og.connect(audioCtx.destination);
+  osc.start(); osc.stop(now + 0.14);
+}
+
+/* Court bounce — a lower, softer thump than contact. */
+function playBounce(strength){
+  if (!soundEnabled || !audioCtx) return;
+  var now = audioCtx.currentTime;
+  strength = Math.max(0, Math.min(1, strength));
+
+  var src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer(0.1);
+  var filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 500 + strength * 1400;
+  var gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.05 + strength * 0.18, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  src.start();
+}
+
+/* Ball machine — pneumatic pop plus a bit of motor whir. */
+function playFeed(){
+  if (!soundEnabled || !audioCtx) return;
+  var now = audioCtx.currentTime;
+
+  var src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer(0.09);
+  var filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(700, now);
+  filter.frequency.exponentialRampToValueAtTime(240, now + 0.08);
+  filter.Q.value = 1.4;
+  var gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.22, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  src.start();
+
+  var osc = audioCtx.createOscillator();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(90, now);
+  osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
+  var og = audioCtx.createGain();
+  og.gain.setValueAtTime(0.09, now);
+  og.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+  osc.connect(og); og.connect(audioCtx.destination);
+  osc.start(); osc.stop(now + 0.18);
+}
+
+/* Net cord — dull dead flutter, no ring at all. */
+function playNetCord(){
+  if (!soundEnabled || !audioCtx) return;
+  var now = audioCtx.currentTime;
+  var src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer(0.22);
+  var filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(420, now);
+  filter.frequency.exponentialRampToValueAtTime(140, now + 0.2);
+  var gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.20, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  src.start();
+}
+
+/* Whiff — air past the racket head, pitch scaled by swing speed. */
+function playWhiff(power){
+  if (!soundEnabled || !audioCtx) return;
+  var now = audioCtx.currentTime;
+  power = Math.max(0, Math.min(1, power));
+  var src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer(0.22);
+  var filter = audioCtx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(500 + power * 900, now);
+  filter.frequency.exponentialRampToValueAtTime(1600 + power * 2200, now + 0.09);
+  filter.frequency.exponentialRampToValueAtTime(400, now + 0.2);
+  filter.Q.value = 0.7;
+  var gain = audioCtx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.16 + power * 0.2, now + 0.07);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+  src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  src.start();
+}
+
+/* =========================================================================
+   POSE TRACKING — camera layer
+   The camera's job here is narrow: settle fore-vs-backhand, which the IMU
+   alone can't reliably do. It does NOT do timing (IMU owns that) or racket
+   angle (monocular camera can't resolve it).
+
+   Sampling is anchored to IMU swing onset, not to wall-clock "now". Onset
+   fires on the FORWARD swing, so we reach back BEFORE it into the
+   preparation phase, where forehand and backhand separate most cleanly.
+   Sampling at or after contact reads the follow-through, which crosses the
+   body and reports the opposite stroke.
+   ========================================================================= */
+var LM = {
+  L_SHOULDER:11, R_SHOULDER:12,
+  L_WRIST:15,    R_WRIST:16,
+  L_HIP:23,      R_HIP:24
+};
+
+// Window relative to IMU swing onset, in ms before it.
+var PREP_WINDOW_START = 400;   // reach back this far
+var PREP_WINDOW_END = 80;      // stop before the forward swing gets going
+
+var POSE_BUFFER_MS = 3000;
+var poseBuffer = [];
+var poseReady = false;
+var poseCamera = null;
+var overheadStreak = 0;
+var OVERHEAD_FRAMES_REQUIRED = 4;
+
+var poseCalib = { left:null, right:null };
+var usePoseForPosition = false;
+
+function pushPose(entry){
+  poseBuffer.push(entry);
+  var cutoff = entry.t - POSE_BUFFER_MS;
+  while (poseBuffer.length && poseBuffer[0].t < cutoff) poseBuffer.shift();
+}
+
+function poseStrokeSide(lm){
+  var domWrist = state.handedness === 'right' ? lm[LM.R_WRIST] : lm[LM.L_WRIST];
+  var lHip = lm[LM.L_HIP], rHip = lm[LM.R_HIP];
+  var lSh = lm[LM.L_SHOULDER], rSh = lm[LM.R_SHOULDER];
+  if (!domWrist || !lHip || !rHip || !lSh || !rSh) return null;
+
+  var midlineX = (lHip.x + rHip.x) / 2;
+  var shoulderWidth = Math.abs(lSh.x - rSh.x) || 0.001;
+  var shoulderY = (lSh.y + rSh.y) / 2;
+  var hipY = (lHip.y + rHip.y) / 2;
+  var torsoHeight = Math.abs(hipY - shoulderY) || 0.001;
+
+  var rawOffset = (domWrist.x - midlineX) / shoulderWidth;
+  var offset = state.handedness === 'right' ? -rawOffset : rawOffset;
+  var heightAboveShoulder = (shoulderY - domWrist.y) / torsoHeight;
+
+  var overheadNow = heightAboveShoulder > 0.55;
+  if (overheadNow) overheadStreak++; else overheadStreak = 0;
+
+  var side, confidence;
+  if (overheadStreak >= OVERHEAD_FRAMES_REQUIRED){
+    side = 'serve';
+    confidence = Math.min(1, (heightAboveShoulder - 0.55) / 0.6);
+  } else if (Math.abs(offset) < 0.18){
+    side = 'ambiguous';
+    confidence = 0;
+  } else {
+    side = offset > 0 ? 'forehand' : 'backhand';
+    confidence = Math.min(1, (Math.abs(offset) - 0.18) / 0.7);
+  }
+
+  return {
+    side:side, offset:offset, confidence:confidence,
+    hipX:midlineX,
+    visibility: domWrist.visibility !== undefined ? domWrist.visibility : 1
+  };
+}
+
+/* Confidence-weighted vote across the preparation window. Voting rather than
+   single-sampling because individual frames can flicker near the midline. */
+function posePrepVote(onsetTimeMs){
+  var startMs = onsetTimeMs - PREP_WINDOW_START;
+  var endMs = onsetTimeMs - PREP_WINDOW_END;
+  var weights = { forehand:0, backhand:0, serve:0 };
+  var frames = 0;
+
+  for (var i = 0; i < poseBuffer.length; i++){
+    var p = poseBuffer[i];
+    if (p.t < startMs || p.t > endMs) continue;
+    frames++;
+    if (weights[p.side] !== undefined) weights[p.side] += (p.confidence || 0);
+  }
+  if (!frames) return null;
+
+  var winner = null, best = 0, total = 0;
+  Object.keys(weights).forEach(function(k){
+    total += weights[k];
+    if (weights[k] > best){ best = weights[k]; winner = k; }
+  });
+  if (!winner || best <= 0) return null;
+
+  return { side:winner, strength: total > 0 ? best/total : 0, frames:frames };
+}
+
+/* Position from calibrated hip x. Only used if the player calibrates. */
+function poseCourtX(hipX){
+  if (poseCalib.left === null || poseCalib.right === null) return null;
+  var span = poseCalib.right - poseCalib.left;
+  if (Math.abs(span) < 0.01) return null;
+  var t = (hipX - poseCalib.left) / span;
+  return Math.max(-SINGLES_HALF_W, Math.min(SINGLES_HALF_W, (t - 0.5) * (SINGLES_HALF_W * 2)));
+}
+
+var showCamPreview = false;
+var camCanvas = document.getElementById('cam-canvas');
+var camCtx = camCanvas.getContext('2d');
+
+function drawCamPreview(results){
+  if (!showCamPreview) return;
+  var w = camCanvas.width, h = camCanvas.height;
+  camCtx.save();
+  camCtx.clearRect(0, 0, w, h);
+  camCtx.drawImage(results.image, 0, 0, w, h);
+
+  if (results.poseLandmarks){
+    if (typeof drawConnectors === 'function'){
+      drawConnectors(camCtx, results.poseLandmarks, POSE_CONNECTIONS,
+                     { color:'rgba(198,240,74,0.5)', lineWidth:1.5 });
+    }
+    var lm = results.poseLandmarks;
+    // Torso midline
+    var midX = ((lm[LM.L_HIP].x + lm[LM.R_HIP].x) / 2) * w;
+    camCtx.strokeStyle = 'rgba(250,199,117,0.9)';
+    camCtx.lineWidth = 1.5;
+    camCtx.setLineDash([4, 4]);
+    camCtx.beginPath(); camCtx.moveTo(midX, 0); camCtx.lineTo(midX, h); camCtx.stroke();
+    camCtx.setLineDash([]);
+
+    // Dominant wrist
+    var dw = state.handedness === 'right' ? lm[LM.R_WRIST] : lm[LM.L_WRIST];
+    if (dw){
+      camCtx.fillStyle = '#FFF6C8';
+      camCtx.beginPath(); camCtx.arc(dw.x * w, dw.y * h, 5, 0, Math.PI*2); camCtx.fill();
+    }
+  }
+
+  // Calibration limit markers, once set
+  if (poseCalib.left !== null){
+    camCtx.strokeStyle = '#5FB4E8'; camCtx.lineWidth = 2;
+    camCtx.beginPath(); camCtx.moveTo(poseCalib.left * w, 0); camCtx.lineTo(poseCalib.left * w, h); camCtx.stroke();
+  }
+  if (poseCalib.right !== null){
+    camCtx.strokeStyle = '#7DC242'; camCtx.lineWidth = 2;
+    camCtx.beginPath(); camCtx.moveTo(poseCalib.right * w, 0); camCtx.lineTo(poseCalib.right * w, h); camCtx.stroke();
+  }
+  camCtx.restore();
+}
+
+function setCamPreview(on){
+  showCamPreview = on;
+  document.getElementById('cam-preview').style.display = on ? 'block' : 'none';
+}
+
+function updateCalibHint(){
+  var hint = document.getElementById('cam-calib-hint');
+  if (!hint) return;
+  if (poseCalib.left === null) hint.textContent = '— stand LEFT, press ZR';
+  else if (poseCalib.right === null) hint.textContent = '— stand RIGHT, press ZR';
+  else hint.textContent = '— calibrated';
+}
+
+var poseSolution = null;
+
+function onPoseResults(results){
+  drawCamPreview(results);
+  if (!results.poseLandmarks) return;
+  var info = poseStrokeSide(results.poseLandmarks);
+  if (!info) return;
+
+  pushPose({
+    t: performance.now(),
+    side: info.side,
+    offset: info.offset,
+    confidence: info.confidence,
+    hipX: info.hipX
+  });
+
+  // Live position override, if calibrated and enabled.
+  if (usePoseForPosition){
+    var cx = poseCourtX(info.hipX);
+    if (cx !== null) state.targetPlayerX = cx;
+  }
+
+  poseReady = true;
+}
+
+/* =========================================================================
+   POST-PROCESSING
+   Bloom + FXAA. Degrades to plain rendering if the example scripts didn't
+   load, so a CDN hiccup can't break the game.
+   ========================================================================= */
+/* Photographic grade: vignette, film grain, subtle chromatic aberration and a
+   light filmic contrast/saturation lift. Individually these are tiny; together
+   they're most of the difference between "render" and "photograph", because
+   real lenses and sensors always introduce them. */
+var GradeShader = {
+  uniforms: {
+    'tDiffuse':    { value: null },
+    'uTime':       { value: 0 },
+    'uVignette':   { value: 1.05 },
+    'uGrain':      { value: 0.042 },
+    'uAberration': { value: 0.0016 },
+    'uSaturation': { value: 1.05 },
+    'uContrast':   { value: 1.06 },
+    'uLift':       { value: 0.012 }
+  },
+  vertexShader: [
+    'varying vec2 vUv;',
+    'void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }'
+  ].join('\n'),
+  fragmentShader: [
+    'uniform sampler2D tDiffuse;',
+    'uniform float uTime, uVignette, uGrain, uAberration, uSaturation, uContrast, uLift;',
+    'varying vec2 vUv;',
+    'float rand(vec2 co){ return fract(sin(dot(co.xy, vec2(12.9898,78.233))) * 43758.5453); }',
+    'void main(){',
+    '  vec2 c = vUv - 0.5;',
+    '  float r2 = dot(c,c);',
+    // Chromatic aberration grows toward the frame edge, like a real lens.
+    '  vec2 off = c * r2 * uAberration * 8.0;',
+    '  vec3 col;',
+    '  col.r = texture2D(tDiffuse, vUv + off).r;',
+    '  col.g = texture2D(tDiffuse, vUv).g;',
+    '  col.b = texture2D(tDiffuse, vUv - off).b;',
+    // Filmic contrast around mid grey, then saturation.
+    '  col = (col - 0.5) * uContrast + 0.5;',
+    '  float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));',
+    '  col = mix(vec3(lum), col, uSaturation);',
+    // Lifted blacks — pure black almost never appears in a real photograph.
+    '  col += uLift * (1.0 - col);',
+    // Vignette.
+    '  float vig = smoothstep(0.95, 0.18, r2 * uVignette);',
+    '  col *= mix(0.72, 1.0, vig);',
+    // Grain, slightly stronger in shadows where sensors are noisiest.
+    '  float g = rand(vUv + fract(uTime)) - 0.5;',
+    '  col += g * uGrain * (1.2 - lum);',
+    '  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);',
+    '}'
+  ].join('\n')
+};
+
+var composer = null, bloomPass = null, fxaaPass = null, gradePass = null, ssaoPass = null;
+var postAvailable = (typeof THREE.EffectComposer === 'function' &&
+                     typeof THREE.RenderPass === 'function' &&
+                     typeof THREE.UnrealBloomPass === 'function');
+var ssaoAvailable = (typeof THREE.SSAOPass === 'function' && typeof SimplexNoise === 'function');
+
+function initComposer(){
+  if (!postAvailable) return;
+  var size = renderer.getDrawingBufferSize(new THREE.Vector2());
+
+  // Rendering through a target normally loses MSAA — use a multisampled
+  // target on WebGL2 so edges don't go crunchy once post is enabled.
+  var target;
+  if (renderer.capabilities.isWebGL2 && typeof THREE.WebGLMultisampleRenderTarget === 'function'){
+    target = new THREE.WebGLMultisampleRenderTarget(size.width, size.height, {
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat, encoding: THREE.sRGBEncoding
+    });
+    target.samples = 4;
+  } else {
+    target = new THREE.WebGLRenderTarget(size.width, size.height, {
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat, encoding: THREE.sRGBEncoding
+    });
+  }
+
+  composer = new THREE.EffectComposer(renderer, target);
+  composer.addPass(new THREE.RenderPass(scene, camera));
+
+  /* Ambient occlusion. Contact darkening where surfaces meet is a huge
+     grounding cue — without it everything looks like it's hovering a
+     millimetre above the court. */
+  if (ssaoAvailable){
+    ssaoPass = new THREE.SSAOPass(scene, camera, size.width, size.height);
+    ssaoPass.kernelRadius = 5;
+    ssaoPass.minDistance = 0.0008;
+    ssaoPass.maxDistance = 0.06;
+    ssaoPass.output = THREE.SSAOPass.OUTPUT.Default;
+    composer.addPass(ssaoPass);
+  }
+
+  // Subtle bloom — enough to make the sun glint and the ball glow slightly,
+  // not enough to look like a 2008 shader demo.
+  bloomPass = new THREE.UnrealBloomPass(
+    new THREE.Vector2(size.width, size.height),
+    0.34,   // strength
+    0.6,    // radius
+    0.92    // threshold — only genuinely bright pixels bloom
+  );
+  composer.addPass(bloomPass);
+
+  gradePass = new THREE.ShaderPass(GradeShader);
+  composer.addPass(gradePass);
+
+  if (typeof THREE.FXAAShader === 'object' && !renderer.capabilities.isWebGL2){
+    fxaaPass = new THREE.ShaderPass(THREE.FXAAShader);
+    composer.addPass(fxaaPass);
+  }
+}
+
+/* =========================================================================
+   CAMERA SHAKE
+   A short impulse on contact. Small, decaying, and applied as an offset so it
+   never fights the look-at tracking.
+   ========================================================================= */
+var shakeAmount = 0;
+var shakeOffset = new THREE.Vector3();
+var fovKick = 0;
+var BASE_FOV = 62;
+
+function addShake(amount){
+  shakeAmount = Math.min(1.2, shakeAmount + amount);
+  fovKick = Math.min(4.5, fovKick + amount * 3.5);
+}
+
+function initPose(){
+  var videoEl = document.getElementById('pose-video');
+  poseSolution = new Pose({
+    locateFile: function(file){ return 'https://cdn.jsdelivr.net/npm/@mediapipe/pose/' + file; }
+  });
+  poseSolution.setOptions({
+    modelComplexity: 1,
+    smoothLandmarks: true,
+    enableSegmentation: false,
+    minDetectionConfidence: 0.5,
+    minTrackingConfidence: 0.5
+  });
+  poseSolution.onResults(onPoseResults);
+
+  poseCamera = new Camera(videoEl, {
+    onFrame: async function(){ await poseSolution.send({ image: videoEl }); },
+    width: 640, height: 480
+  });
+  return poseCamera.start();
+}
+
+/* =========================================================================
+   SWING DETECTION — ported from the test UI. Server streams raw IMU;
+   all classification happens here.
+   ========================================================================= */
+var GYRO_ONSET_THRESHOLD = 450;
+var ONSET_SAMPLES_TO_CONFIRM = 3;
+var GYRO_REST_THRESHOLD = 60;
+var REST_SAMPLES_TO_CONFIRM = 15;
+var VOLLEY_MAX_DURATION_MS = 200;
+var SERVE_MIN_VERTICAL_ACCEL = 1.4;
+var MAX_SWING_MS = 1200;
+
+/* Backswing rejection.
+   A wind-back is fast enough to trip the onset threshold, and its accel peak
+   used to fire contact before the ball was ever struck. The tell is direction:
+   the backswing rotates one way, the forward swing rotates back through it.
+   So after onset we sit in a 'backswing' phase and refuse to register contact
+   until the dominant gyro axis REVERSES sign — that reversal is the forward
+   swing starting.
+
+   Strokes with no meaningful backswing (punch volleys, blocks) never reverse,
+   so a hard accel spike above CONTACT_DIRECT_ACCEL promotes straight to the
+   forward phase as a fallback. */
+var REVERSAL_GYRO_THRESHOLD = 300;   // dps on the dominant axis to count as a real reversal
+var CONTACT_MIN_ACCEL = 3.0;         // accel floor for a peak to count as contact
+var CONTACT_DIRECT_ACCEL = 6.0;      // spike this big = no-backswing stroke, go straight to forward
+
+var swingState = 'idle';
+var swingPhase = 'backswing';        // 'backswing' | 'forward'
+var dominantAxis = 0;
+var backswingSign = 0;
+var restStreak = 0, onsetStreak = 0;
+var onsetBuffer = [], motionSamples = [];
+var motionStartTime = null;
+var contactFired = false;
+var peakAccelMag = 0, samplesSincePeak = 0;
+var swingOnsetLocalMs = 0;
+
+/* Swing power calibration. Tune these to your own swings — the readout in the
+   session panel shows the min/max peak accel you've actually produced. If your
+   hard swings all pin at max, raise SWING_ACCEL_MAX. */
+var SWING_ACCEL_MIN = 2.5;
+var SWING_ACCEL_MAX = 14.0;
+var observedAccelMin = Infinity;
+var observedAccelMax = 0;
+
+function gyroMagnitude(s){ var g = s.gyro; return Math.sqrt(g[0]*g[0] + g[1]*g[1] + g[2]*g[2]); }
+function accelMagnitude(s){ var a = s.accel; return Math.sqrt(a[0]*a[0] + a[1]*a[1] + a[2]*a[2]); }
+
+function classifyStroke(samples){
+  var earlyCount = Math.max(1, Math.floor(samples.length * 0.25));
+  var early = samples.slice(0, earlyCount);
+  var avgAccelZ = early.reduce(function(s, x){ return s + x.accel[2]; }, 0) / early.length;
+
+  var duration = samples[samples.length-1].t - samples[0].t;
+  var peakGyro = Math.max.apply(null, samples.map(gyroMagnitude));
+
+  if (duration * 1000 < VOLLEY_MAX_DURATION_MS && peakGyro < 400){
+    return { type:'volley', duration:duration, peakGyro:peakGyro };
+  }
+  if (avgAccelZ > SERVE_MIN_VERTICAL_ACCEL){
+    return { type:'serve', duration:duration, peakGyro:peakGyro };
+  }
+  var initialGz = early.reduce(function(s, x){ return s + x.gyro[2]; }, 0) / early.length;
+  var type = initialGz >= 0 ? 'backhand' : 'forehand';
+  if (state.handedness === 'left') type = (type === 'forehand') ? 'backhand' : 'forehand';
+  return { type:type, duration:duration, peakGyro:peakGyro };
+}
+
+/* Minimum gap between registered swings. Stops a single physical motion (or
+   the jostle from pressing a button) from firing contact twice. */
+var SWING_COOLDOWN_MS = 350;
+var lastSwingRegisteredMs = 0;
+var lastButtonPressMs = 0;
+var BUTTON_JOSTLE_IGNORE_MS = 250;
+
+function handleImuSample(sample){
+  var mag = gyroMagnitude(sample);
+
+  if (swingState === 'idle'){
+    var now = performance.now();
+    var inCooldown = (now - lastSwingRegisteredMs) < SWING_COOLDOWN_MS;
+    var buttonJostle = (now - lastButtonPressMs) < BUTTON_JOSTLE_IGNORE_MS;
+
+    if (mag > GYRO_ONSET_THRESHOLD && !inCooldown && !buttonJostle){
+      onsetStreak++; onsetBuffer.push(sample);
+    } else {
+      onsetStreak = 0; onsetBuffer = [];
+    }
+
+    if (onsetStreak >= ONSET_SAMPLES_TO_CONFIRM){
+      swingState = 'motion';
+      motionSamples = onsetBuffer.slice();
+      motionStartTime = motionSamples[0].t;
+      onsetStreak = 0; onsetBuffer = [];
+      contactFired = false; peakAccelMag = 0; samplesSincePeak = 0;
+      swingOnsetLocalMs = performance.now();
+
+      // Establish which axis this swing is rotating about and which way, so
+      // we can spot the reversal into the forward swing.
+      var avgGyro = [0, 0, 0];
+      motionSamples.forEach(function(s){
+        avgGyro[0] += s.gyro[0]; avgGyro[1] += s.gyro[1]; avgGyro[2] += s.gyro[2];
+      });
+      dominantAxis = 0;
+      for (var ai = 1; ai < 3; ai++){
+        if (Math.abs(avgGyro[ai]) > Math.abs(avgGyro[dominantAxis])) dominantAxis = ai;
+      }
+      backswingSign = Math.sign(avgGyro[dominantAxis]) || 1;
+      swingPhase = 'backswing';
+    }
+  } else if (swingState === 'motion'){
+    motionSamples.push(sample);
+
+    // Contact fires at peak accel — but only once we're in the FORWARD phase.
+    if (!contactFired){
+      var aMag = accelMagnitude(sample);
+      var axisGyro = sample.gyro[dominantAxis];
+
+      if (swingPhase === 'backswing'){
+        // Reversal on the dominant axis = the forward swing has begun.
+        var reversed = (Math.sign(axisGyro) !== backswingSign) &&
+                       (Math.abs(axisGyro) > REVERSAL_GYRO_THRESHOLD);
+        // No-backswing strokes (punch volleys) never reverse — a big spike
+        // means they're already swinging forward.
+        if (reversed || aMag > CONTACT_DIRECT_ACCEL){
+          swingPhase = 'forward';
+          peakAccelMag = 0;
+          samplesSincePeak = 0;
+          // Re-anchor the pose sampling window: the forward swing starting is
+          // a better reference point than the wind-back beginning.
+          swingOnsetLocalMs = performance.now();
+        }
+      }
+
+      if (swingPhase === 'forward'){
+        if (aMag > peakAccelMag){ peakAccelMag = aMag; samplesSincePeak = 0; }
+        else {
+          samplesSincePeak++;
+          if (samplesSincePeak >= 2 && peakAccelMag > CONTACT_MIN_ACCEL){
+            contactFired = true;
+            lastSwingRegisteredMs = performance.now();
+            var earlyGuess = classifyStroke(motionSamples);
+            resolveContact(earlyGuess, peakAccelMag);
+          }
+        }
+      }
+    }
+
+    var elapsed = sample.t - motionStartTime;
+    if (mag < GYRO_REST_THRESHOLD) restStreak++; else restStreak = 0;
+
+    if (restStreak >= REST_SAMPLES_TO_CONFIRM || elapsed * 1000 > MAX_SWING_MS){
+      swingState = 'idle';
+      swingPhase = 'backswing';
+      restStreak = 0;
+      motionSamples = [];
+    }
+  }
+}
+
+/* =========================================================================
+   CONTACT RESOLUTION — did the swing meet the ball, and what shot results?
+   ========================================================================= */
+function resolveContact(stroke, peakAccel){
+  // Camera fusion: the IMU is reliable on timing, duration and volley/serve
+  // dynamics, but weak on fore-vs-backhand. If the camera has a confident
+  // read from the preparation window, it wins that specific call.
+  var strokeSource = 'imu';
+  if (poseReady && (stroke.type === 'forehand' || stroke.type === 'backhand')){
+    var vote = posePrepVote(swingOnsetLocalMs);
+    if (vote && (vote.side === 'forehand' || vote.side === 'backhand') && vote.strength > 0.6){
+      if (vote.side !== stroke.type){
+        strokeSource = 'camera (corrected)';
+      } else {
+        strokeSource = 'both agree';
+      }
+      stroke.type = vote.side;
+    } else {
+      strokeSource = 'imu (no camera read)';
+    }
+  }
+
+  strokeValueEl.textContent = stroke.type.toUpperCase();
+  strokeValueEl.className = stroke.type;
+  var srcEl = document.getElementById('hud-stroke-source');
+  if (srcEl) srcEl.textContent = strokeSource;
+
+  if (!state.ballLive || !state.feedPlan){
+    outcomeLabel.textContent = 'No ball';
+    detailLabel.textContent = 'swing registered with no live feed';
+    sendRumble('mishit', 80);
+    return;
+  }
+
+  var nowMs = performance.now();
+  var swingAtMs = nowMs - state.feedStartLocal;
+  var errMs = swingAtMs - state.idealContactMs;   // + = late, - = early
+  var windowMs = PRESETS[state.preset].window;
+
+  drawHudTiming(errMs, windowMs);
+
+  var absErr = Math.abs(errMs);
+  var contact = state.contactMoment;
+
+  // A swing that fires long BEFORE the ball arrives is just a flail in the
+  // air — it shouldn't burn the feed. Leave the ball live so you can swing
+  // again. (A late swing is different: the ball's already gone past.)
+  if (errMs < -windowMs * 2.4){
+    hudTimingText.textContent = 'TOO EARLY';
+    outcomeLabel.textContent = 'Early — ball still live';
+    detailLabel.textContent = 'swung ' + absErr.toFixed(0) + 'ms before the ball arrived — swing again';
+    sendRumble('mishit', 60);
+    playWhiff(Math.min(1, (peakAccel - 2.0) / 6.0));
+    return;   // ball stays live, no point ended
+  }
+
+  // Lateral reach check. Contact happens off to one side of the body
+  // depending on stroke, so the reachable band shifts with it — a forehand
+  // covers ball out on the dominant side, a backhand covers the other.
+  var sideSign = strokeSideSign(stroke.type);
+  var contactCenterX = state.playerX + sideSign * CONTACT_SIDE_OFFSET;
+  var lateralMiss = contact ? Math.abs(contact.x - contactCenterX) : 99;
+
+  if (absErr > windowMs * 2.4 || lateralMiss > REACH_FT){
+    hudTimingText.textContent = lateralMiss > REACH_FT ? 'OUT OF REACH' : (errMs > 0 ? 'WAY LATE' : 'WAY EARLY');
+    outcomeLabel.textContent = 'Whiff';
+    speedReadout.textContent = '---';
+    detailLabel.textContent = lateralMiss > REACH_FT
+      ? 'ball was ' + lateralMiss.toFixed(1) + 'ft away — couldn\'t reach it'
+      : 'swing missed by ' + absErr.toFixed(0) + 'ms';
+    sendRumble('mishit', 90);
+    playWhiff(Math.min(1, (peakAccel - 2.0) / 6.0));
+    state.rallyCount = 0;
+    sessionRallyEl.textContent = '0';
+    endPoint(1400);
+    return;
+  }
+
+  // Quality: 1.0 at perfect timing, falling off toward the window edge.
+  var timingQuality = Math.max(0, 1 - (absErr / (windowMs * 2.4)));
+  var cleanHit = absErr <= windowMs;
+
+  hudTimingText.textContent = cleanHit
+    ? (absErr < windowMs * 0.35 ? 'PURE' : (errMs > 0 ? 'SLIGHTLY LATE' : 'SLIGHTLY EARLY'))
+    : (errMs > 0 ? 'LATE' : 'EARLY');
+
+  // Swing power from the IMU peak. The accel range is tunable because every
+  // grip/swing style lands in a different band — watch the observed range in
+  // the readout and adjust if you're pinning at 1.0 on every hard swing.
+  var swingPower = Math.min(1, Math.max(0, (peakAccel - SWING_ACCEL_MIN) / (SWING_ACCEL_MAX - SWING_ACCEL_MIN)));
+
+  // Track what this player's swings actually produce, for calibration.
+  observedAccelMin = Math.min(observedAccelMin, peakAccel);
+  observedAccelMax = Math.max(observedAccelMax, peakAccel);
+
+  // Tennis differs from baseball here: swinging harder buys you spin more
+  // than speed. Exit velocity has strong diminishing returns (sqrt curve),
+  // while topspin climbs steeply — so a big swing produces a heavy, dipping
+  // ball rather than a home-run bomb.
+  var speedFactor = Math.sqrt(swingPower);
+  var baseSpeed = stroke.type === 'volley' ? 42 : (stroke.type === 'serve' ? 92 : 68);
+  var exitMph = baseSpeed * (0.55 + 0.45 * speedFactor) * (0.62 + 0.38 * timingQuality);
+
+  // Direction: timing error steers the ball. Late = pushed to the off side,
+  // early = pulled. Mirrors how real contact timing changes the racket face.
+  var sprayDeg = (errMs / windowMs) * 16 * (stroke.type === 'backhand' ? -1 : 1);
+  if (state.handedness === 'left') sprayDeg *= -1;
+
+  // Launch angle + spin by stroke type. Hard groundstrokes get a lot more
+  // topspin, which the Magnus term then uses to pull the ball back down —
+  // that's what keeps a big swing in the court instead of sailing long.
+  var launchDeg, spinRpm;
+  if (stroke.type === 'volley'){ launchDeg = 4 + timingQuality * 4; spinRpm = -600; }
+  else if (stroke.type === 'serve'){ launchDeg = -4 + timingQuality * 3; spinRpm = 1500 + swingPower * 1200; }
+  else {
+    // Launch flattens hard as power rises. The in-court window narrows sharply
+    // with pace — at 65mph+ anything above ~12deg is long no matter the spin —
+    // so a big swing has to be a flat, heavy ball, not a lofted one.
+    launchDeg = 14 - swingPower * 8 + timingQuality * 3;
+    spinRpm = 900 + swingPower * 3200;
+  }
+
+  var sprayRad = sprayDeg * Math.PI / 180;
+  var launchRad = launchDeg * Math.PI / 180;
+  var dir = {
+    x: Math.sin(sprayRad) * Math.cos(launchRad),
+    y: Math.sin(launchRad),
+    z: -Math.cos(sprayRad) * Math.cos(launchRad)   // toward the far court
+  };
+
+  var contactPt = {
+    x: contactCenterX + (contact ? (contact.x - contactCenterX) * 0.4 : 0),
+    y: CONTACT_HEIGHT_FT,
+    z: PLAYER_Z - 1.0
+  };
+
+  triggerContactFlash(contactPt.x, contactPt.y, contactPt.z);
+  addShake(0.35 + Math.min(0.55, swingPower * 0.55));
+  clearTrail();
+
+  var flight = simulateBall(contactPt, dir, exitMph, spinRpm, null);
+
+  playRacketContact(Math.min(1, (exitMph - 25) / 70), timingQuality);
+
+  state.returnFlight = flight;
+  state.returnStartLocal = performance.now();
+  state.returnBounceIdx = 0;
+  state.returnNetPlayed = false;
+  state.ballLive = false;
+  state.feeding = false;
+
+  // Outcome
+  var outcome, detail;
+  var shotLandedIn = false;
+  if (flight.netted){
+    outcome = 'Into the net';
+    detail = stroke.type + ' — ' + (errMs > 0 ? 'late' : 'early') + ' by ' + absErr.toFixed(0) + 'ms';
+    state.rallyCount = 0;
+  } else if (!flight.landing){
+    outcome = 'Long';
+    detail = stroke.type + ' — sailed past the baseline';
+    state.rallyCount = 0;
+  } else {
+    var lx = Math.abs(flight.landing.x), lz = flight.landing.z;
+    var inCourt = lx <= SINGLES_HALF_W && lz <= -0.5 && lz >= -COURT_LEN_HALF;
+    shotLandedIn = inCourt;
+    if (inCourt){
+      var depth = Math.abs(lz);
+      outcome = depth > 30 ? 'Winner — deep' : (depth > 18 ? 'In play' : 'Short');
+      if (depth > 30 && !rally.active) { sessionWinners++; sessionWinnersEl.textContent = sessionWinners; }
+      detail = stroke.type + ' — landed ' + depth.toFixed(0) + 'ft from net, ' + lx.toFixed(1) + 'ft off center';
+      state.rallyCount++;
+    } else {
+      outcome = lx > SINGLES_HALF_W ? 'Wide' : 'Long';
+      detail = stroke.type + ' — missed by ' + (lx > SINGLES_HALF_W ? (lx - SINGLES_HALF_W).toFixed(1) + 'ft wide' : (Math.abs(lz) - COURT_LEN_HALF).toFixed(1) + 'ft long');
+      state.rallyCount = 0;
+    }
+    drawHudCourt(state.feedTarget, null);
+  }
+
+  outcomeLabel.textContent = outcome;
+  speedReadout.textContent = exitMph.toFixed(0) + ' MPH';
+  detailLabel.textContent = detail;
+  sessionRallyEl.textContent = state.rallyCount;
+
+  var accelEl = document.getElementById('session-accel');
+  var rangeEl = document.getElementById('session-accel-range');
+  if (accelEl) accelEl.textContent = peakAccel.toFixed(1) + 'g (pwr ' + (swingPower*100).toFixed(0) + '%)';
+  if (rangeEl) rangeEl.textContent = observedAccelMin.toFixed(1) + '–' + observedAccelMax.toFixed(1) + 'g';
+
+  if (exitMph > sessionBestMph){
+    sessionBestMph = exitMph;
+    sessionBestEl.textContent = exitMph.toFixed(0) + ' mph';
+  }
+
+  // Rumble scaled to the actual shot: exit velo drives amplitude/length,
+  // timing quality drives how sharp vs. dull it reads.
+  var rumblePower = Math.max(0, Math.min(1, (exitMph - 25) / 70));
+  sendScaledRumble(rumblePower, timingQuality);
+
+  // Next feed comes after the ball has bounced a couple times — not after it
+  // finishes rolling out, which took forever on deep shots.
+  var bounces = flight.bounceEvents || [];
+  var settleSec;
+  if (flight.netted){
+    settleSec = flight.flightSec;
+  } else if (bounces.length >= 2){
+    settleSec = bounces[1].t;
+  } else if (bounces.length === 1){
+    settleSec = bounces[0].t + 0.35;
+  } else {
+    settleSec = Math.min(flight.flightSec, 2.0);
+  }
+
+  if (rally.active){
+    rally.shotsThisPoint++;
+    if (!shotLandedIn){
+      // Player's error ends the point.
+      setTimeout(function(){
+        awardPoint(false, outcome.toLowerCase());
+      }, Math.min(settleSec, 1.6) * 1000 + 300);
+      return;
+    }
+
+    // Ball's in — see if the opponent gets to it.
+    var reply = opponentReply(flight);
+    var replyDelay = Math.max(0.6, (flight.landing ? flight.landing.t : 1.0)) * 1000;
+
+    if (!reply || !reply.reached){
+      setTimeout(function(){
+        awardPoint(true, 'winner — they couldn\'t cover it' +
+                   (reply ? ' (' + reply.gap.toFixed(1) + 'ft short)' : ''));
+        sessionWinners++;
+        sessionWinnersEl.textContent = sessionWinners;
+      }, replyDelay + 400);
+      return;
+    }
+
+    if (!reply.valid){
+      setTimeout(function(){
+        awardPoint(true, reply.netted ? 'they netted the reply' : 'their reply went out');
+        oppSwingStart = performance.now();
+      }, replyDelay + 500);
+      return;
+    }
+
+    // Rally continues — their reply becomes the next incoming ball.
+    setTimeout(function(){
+      if (!rally.active) return;
+      oppSwingStart = performance.now();
+      playRacketContact(0.5, 0.85);
+      state.returnFlight = null;
+      deliverIncoming(reply.flight, reply.target,
+                      'their reply — ' + reply.speed.toFixed(0) + ' mph · rally ' + rally.shotsThisPoint);
+      outcomeLabel.textContent = 'Rally';
+    }, replyDelay + 150);
+    return;
+  }
+
+  endPoint(settleSec * 1000 + 500);
+}
+
+function endPoint(delayMs){
+  if (state.autoFeed){
+    setTimeout(function(){
+      if (state.autoFeed) feedBall();
+    }, delayMs);
+  }
+}
+
+/* =========================================================================
+   INCOMING BALL DELIVERY
+   Shared by the ball machine and the rally opponent — both just produce a
+   flight heading at the player, and everything downstream (contact moment,
+   timing window, auto-positioning) works the same either way.
+   ========================================================================= */
+function deliverIncoming(flight, targetPoint, labelText){
+  state.feedPlan = flight;
+  state.feedTarget = targetPoint;
+
+  var contact = findContactMoment(flight);
+  state.contactMoment = contact;
+  state.idealContactMs = contact ? contact.t * 1000 : 900;
+
+  if (!usePoseForPosition){
+    state.targetPlayerX = contact ? Math.max(-SINGLES_HALF_W, Math.min(SINGLES_HALF_W, contact.x)) : 0;
+  }
+
+  state.feeding = true;
+  state.ballLive = true;
+  state.feedStartLocal = performance.now();
+  state.returnFlight = null;
+  state.feedBounceIdx = 0;
+
+  ball.visible = true;
+  ballShadow.visible = true;
+
+  if (targetPoint){
+    zoneMarker.position.set(targetPoint.x, 0.02, targetPoint.z);
+    zoneMarker.material.opacity = 0.5;
+  }
+
+  hudTimingText.textContent = '—';
+  drawHudTiming(null, PRESETS[state.preset].window);
+  drawHudCourt(targetPoint, null);
+  if (labelText) detailLabel.textContent = labelText;
+}
+
+/* =========================================================================
+   OPPONENT REPLY
+   Given where the player's shot landed, decide whether the opponent gets
+   there and what they hit back.
+   ========================================================================= */
+function opponentReply(playerFlight){
+  var opp = OPPONENTS[state.preset];
+  var landing = playerFlight.landing;
+  if (!landing) return null;
+
+  // How much time did they have while the ball was in the air?
+  var timeToLanding = landing.t;
+  var coverable = opp.speed * timeToLanding;
+  var distanceToBall = Math.abs(landing.x - rally.opponentX);
+
+  // Move them as far as they could get.
+  var moveDir = Math.sign(landing.x - rally.opponentX);
+  var actualMove = Math.min(distanceToBall, coverable);
+  rally.opponentX += moveDir * actualMove;
+  rally.opponentTargetX = rally.opponentX;
+
+  // Did they get close enough to swing?
+  var gap = Math.abs(landing.x - rally.opponentX);
+  if (gap > opp.reach){
+    return { reached:false, gap:gap };
+  }
+
+  // Contact just past the bounce, on their side.
+  var contactZ = Math.max(-COURT_LEN_HALF - 2, landing.z - 3.5);
+  var oppContact = { x: rally.opponentX, y: 3.1, z: contactZ };
+
+  // Aim: skilled opponents hit away from where the player is standing.
+  var openSide = state.playerX >= 0 ? -1 : 1;
+  var aimX = openSide * SINGLES_HALF_W * (0.35 + opp.aggression * 0.5);
+  aimX += (Math.random() - 0.5) * opp.aimError * 2;
+  aimX = Math.max(-SINGLES_HALF_W + 0.6, Math.min(SINGLES_HALF_W - 0.6, aimX));
+
+  // Depth: aggressive opponents hit deeper.
+  var depthBand = opp.aggression > 0.7 ? ZONES_OPP_DEPTHS.deep
+                : (opp.aggression > 0.45 ? ZONES_OPP_DEPTHS.mid : ZONES_OPP_DEPTHS.short);
+  var aimZ = depthBand[0] + Math.random() * (depthBand[1] - depthBand[0]);
+
+  // Reaching wide costs them quality.
+  var stretchPenalty = Math.min(0.4, gap / opp.reach * 0.4);
+  var replySpeed = 40 + opp.power * 38 * (1 - stretchPenalty);
+  var replySpin = 900 + opp.power * 2200;
+
+  var target = { x:aimX, y:0, z:aimZ };
+  var flight = planShot(target, replySpeed, replySpin, oppContact);
+
+  // If their reply doesn't clear the net or lands out, that's their error.
+  var replyIn = !flight.netted && flight.landing &&
+                Math.abs(flight.landing.x) <= SINGLES_HALF_W &&
+                flight.landing.z > 0.5 && flight.landing.z <= COURT_LEN_HALF;
+
+  return {
+    reached: true,
+    flight: flight,
+    target: target,
+    valid: replyIn,
+    speed: replySpeed,
+    gap: gap,
+    netted: flight.netted
+  };
+}
+
+function awardPoint(toPlayer, reason){
+  if (toPlayer) rally.playerPoints++; else rally.opponentPoints++;
+  updateScoreDisplay();
+
+  outcomeLabel.textContent = toPlayer ? 'Point won' : 'Point lost';
+  detailLabel.textContent = reason + '  ·  rally of ' + rally.shotsThisPoint +
+                            '  ·  ' + rally.playerPoints + '–' + rally.opponentPoints;
+  rally.shotsThisPoint = 0;
+  state.rallyCount = 0;
+  sessionRallyEl.textContent = '0';
+
+  // Serve the next point from a neutral position.
+  if (state.autoFeed){
+    setTimeout(function(){
+      if (state.autoFeed && rally.active) startRallyPoint();
+    }, 1800);
+  }
+}
+
+function updateScoreDisplay(){
+  var el = document.getElementById('session-score');
+  if (el) el.textContent = rally.playerPoints + ' – ' + rally.opponentPoints;
+}
+
+/* Opens a point in rally mode: the opponent puts the ball in play. */
+function startRallyPoint(){
+  if (state.ballLive) return;
+  var opp = OPPONENTS[state.preset];
+
+  rally.opponentX = (Math.random() - 0.5) * 8;
+  opponentGroup.position.x = rally.opponentX;
+
+  var aimX = (Math.random() - 0.5) * SINGLES_HALF_W * 1.5;
+  var aimZ = 24 + Math.random() * 9;
+  var target = { x:aimX, y:0, z:aimZ };
+  var start = { x: rally.opponentX, y:3.1, z: -COURT_LEN_HALF + 3 };
+
+  var flight = planShot(target, 44 + opp.power * 16, 1100 + opp.power * 900, start);
+  rally.shotsThisPoint = 0;
+  oppSwingStart = performance.now();
+  playFeed();
+  deliverIncoming(flight, target, 'point started — return it');
+  outcomeLabel.textContent = 'Rally';
+  speedReadout.textContent = '---';
+}
+function feedBall(){
+  if (state.feeding || state.ballLive) return;
+
+  // In rally mode the opponent puts the ball in play instead of the machine.
+  if (rally.active){ startRallyPoint(); return; }
+
+  var preset = PRESETS[state.preset];
+  state.currentZone = ZONES[Math.floor(Math.random() * ZONES.length)];
+  var target = zoneTargetPoint(state.currentZone);
+  var flight = planFeed(target, preset.speed, preset.spinRpm);
+
+  playFeed();
+  deliverIncoming(flight, target, state.currentZone.name + ' feed — swing when it arrives');
+
+  outcomeLabel.textContent = 'Incoming';
+  speedReadout.textContent = preset.speed + ' MPH';
+  strokeValueEl.textContent = '—';
+  strokeValueEl.className = '';
+}
+
+/* =========================================================================
+   RENDER LOOP
+   ========================================================================= */
+var lastFrame = performance.now();
+
+function animate(){
+  requestAnimationFrame(animate);
+  resizeRenderer();
+
+  var now = performance.now();
+  var dt = Math.min(0.05, (now - lastFrame) / 1000);
+  lastFrame = now;
+
+  // Player auto-slide toward the intercept point
+  var dx = state.targetPlayerX - state.playerX;
+  if (Math.abs(dx) > 0.05){
+    var step = Math.sign(dx) * Math.min(Math.abs(dx), PLAYER_SLIDE_SPEED * dt);
+    state.playerX += step;
+  }
+  playerMarker.position.x = state.playerX;
+
+  // Incoming feed
+  if (state.ballLive && state.feedPlan){
+    var elapsed = (now - state.feedStartLocal) / 1000;
+    var p = ballPositionAt(state.feedPlan, elapsed);
+    if (p){
+      ball.position.set(p.x, p.y, p.z);
+      ballShadow.position.set(p.x, 0.03, p.z);
+      var hScale = Math.max(0.35, 1 - p.y / 14);
+      ballShadow.scale.set(hScale, hScale, hScale);
+      ballShadow.material.opacity = 0.3 * hScale;
+      pushTrail(p);
+    }
+    // Bounce audio, fired as playback passes each recorded bounce.
+    var fbe = state.feedPlan.bounceEvents || [];
+    while (state.feedBounceIdx < fbe.length && elapsed >= fbe[state.feedBounceIdx].t){
+      playBounce(fbe[state.feedBounceIdx].strength);
+      state.feedBounceIdx++;
+    }
+    // Ball got past the player without contact
+    if (elapsed * 1000 > state.idealContactMs + PRESETS[state.preset].window * 3.5){
+      state.ballLive = false;
+      state.feeding = false;
+      zoneMarker.material.opacity = 0;
+      if (rally.active){
+        awardPoint(false, 'no swing on that ball');
+      } else {
+        outcomeLabel.textContent = 'Let it go';
+        speedReadout.textContent = '---';
+        detailLabel.textContent = 'no swing on that feed';
+        state.rallyCount = 0;
+        sessionRallyEl.textContent = '0';
+        endPoint(1200);
+      }
+    }
+  }
+
+  // Return shot flight
+  if (state.returnFlight){
+    var rElapsed = (now - state.returnStartLocal) / 1000;
+    var rp = ballPositionAt(state.returnFlight, rElapsed);
+    if (rp){
+      ball.position.set(rp.x, rp.y, rp.z);
+      ballShadow.position.set(rp.x, 0.03, rp.z);
+      var rScale = Math.max(0.35, 1 - rp.y / 14);
+      ballShadow.scale.set(rScale, rScale, rScale);
+      ballShadow.material.opacity = 0.3 * rScale;
+      pushTrail(rp);
+    }
+    // Net cord fires once, at the moment the flight terminates on the net.
+    if (state.returnFlight.netted && !state.returnNetPlayed && rElapsed >= state.returnFlight.flightSec){
+      playNetCord();
+      state.returnNetPlayed = true;
+    }
+    var rbe = state.returnFlight.bounceEvents || [];
+    while (state.returnBounceIdx < rbe.length && rElapsed >= rbe[state.returnBounceIdx].t){
+      playBounce(rbe[state.returnBounceIdx].strength);
+      state.returnBounceIdx++;
+    }
+    if (rElapsed > state.returnFlight.flightSec + 0.6 || rElapsed > 4.0){
+      state.returnFlight = null;
+      ball.visible = false;
+      ballShadow.visible = false;
+      zoneMarker.material.opacity = 0;
+      clearTrail();
+    }
+  }
+
+  // Opponent movement + swing animation (rally mode)
+  if (rally.active && opponentGroup.visible){
+    var odx = rally.opponentTargetX - opponentGroup.position.x;
+    if (Math.abs(odx) > 0.05){
+      var ostep = Math.sign(odx) * Math.min(Math.abs(odx), OPPONENTS[state.preset].speed * dt);
+      opponentGroup.position.x += ostep;
+    }
+    var oswing = now - oppSwingStart;
+    if (oswing < OPP_SWING_MS){
+      var ot = oswing / OPP_SWING_MS;
+      var oarc = Math.sin(ot * Math.PI);
+      oppArm.rotation.z = -0.3 - oarc * 1.9;
+      oppArm.rotation.x = oarc * 0.5;
+      oppTorso.rotation.y = oarc * 0.5;
+    } else {
+      oppArm.rotation.set(0, 0, -0.3);
+      oppTorso.rotation.y = 0;
+    }
+  }
+
+  // Contact flash fade
+  if (contactFlash.visible){
+    var fElapsed = now - flashStart;
+    if (fElapsed > FLASH_MS){
+      contactFlash.visible = false;
+      contactRing.visible = false;
+    } else {
+      var ft = fElapsed / FLASH_MS;
+      contactFlash.material.opacity = (1 - ft) * 0.85;
+      contactFlash.scale.setScalar(0.6 + ft * 0.9);
+      contactRing.material.opacity = (1 - ft) * 0.7;
+      contactRing.scale.setScalar(0.7 + ft * 2.2);
+      contactRing.lookAt(camera.position);
+    }
+  }
+
+  // Camera tracks the live ball slightly for readability
+  var lookTarget = new THREE.Vector3(state.playerX * 0.6, 2.4, -18);
+  if (ball.visible){
+    lookTarget.set(ball.position.x * 0.55, Math.max(1.6, ball.position.y * 0.7 + 1.2), Math.min(-4, ball.position.z));
+  }
+  currentLook.lerp(lookTarget, 0.06);
+
+  // Camera shake + FOV kick, applied as an offset after look-at so it never
+  // fights the ball tracking.
+  if (shakeAmount > 0.001){
+    shakeAmount *= Math.pow(0.0016, dt);
+    var s2 = shakeAmount * 0.42;
+    shakeOffset.set(
+      (Math.random() - 0.5) * s2,
+      (Math.random() - 0.5) * s2,
+      (Math.random() - 0.5) * s2 * 0.5
+    );
+  } else {
+    shakeAmount = 0;
+    shakeOffset.set(0, 0, 0);
+  }
+  if (fovKick > 0.01){
+    fovKick *= Math.pow(0.004, dt);
+    camera.fov = BASE_FOV + fovKick;
+    camera.updateProjectionMatrix();
+  }
+
+  camera.position.set(
+    state.playerX + shakeOffset.x,
+    PLAYER_CAM_HEIGHT + shakeOffset.y,
+    PLAYER_Z + 6 + shakeOffset.z
+  );
+  camera.lookAt(currentLook);
+
+  if (composer && QUALITY === 'high'){
+    if (gradePass) gradePass.uniforms['uTime'].value = now * 0.001;
+    composer.render();
+  } else {
+    renderer.render(scene, camera);
+  }
+}
+
+/* =========================================================================
+   CONTROLS
+   ========================================================================= */
+function setPreset(name){
+  state.preset = name;
+  Object.keys(btns).forEach(function(k){ btns[k].classList.toggle('active', k === name); });
+  drawHudTiming(null, PRESETS[name].window);
+}
+btns.easy.onclick = function(){ setPreset('easy'); };
+btns.medium.onclick = function(){ setPreset('medium'); };
+btns.hard.onclick = function(){ setPreset('hard'); };
+setPreset('medium');
+
+document.getElementById('btn-feed').onclick = feedBall;
+
+var autoBtn = document.getElementById('btn-auto');
+autoBtn.onclick = function(){
+  state.autoFeed = !state.autoFeed;
+  autoBtn.textContent = 'Auto-feed: ' + (state.autoFeed ? 'on' : 'off');
+  autoBtn.classList.toggle('active', state.autoFeed);
+  if (state.autoFeed && !state.ballLive) feedBall();
+};
+
+var handBtn = document.getElementById('btn-hand');
+handBtn.onclick = function(){
+  state.handedness = state.handedness === 'right' ? 'left' : 'right';
+  handBtn.textContent = 'Plays: ' + state.handedness;
+};
+
+document.getElementById('btn-recenter').onclick = function(){
+  peakAccelMag = 0; samplesSincePeak = 0; swingState = 'idle';
+  onsetStreak = 0; onsetBuffer = []; motionSamples = [];
+  detailLabel.textContent = 'racket recentered';
+};
+
+/* Calibration stepping, callable from either the on-screen button or the
+   Joy-Con — you're standing across the room for this, so the controller
+   mapping matters more than the button does. */
+function stepCalibration(){
+  if (!poseCamera){ detailLabel.textContent = 'enable the camera first'; return; }
+  var hipX = poseBuffer.length ? poseBuffer[poseBuffer.length-1].hipX : null;
+  if (hipX === null){ detailLabel.textContent = 'no pose detected — step into frame'; return; }
+
+  if (poseCalib.left === null){
+    poseCalib.left = hipX;
+    cameraBtn.textContent = 'Now stand right';
+    detailLabel.textContent = 'left limit set — now stand at your right limit and press ZR';
+  } else if (poseCalib.right === null){
+    poseCalib.right = hipX;
+    usePoseForPosition = true;
+    cameraBtn.textContent = 'Camera: tracking';
+    cameraBtn.classList.add('active');
+    detailLabel.textContent = 'calibrated — camera now driving court position, footwork counts';
+  } else {
+    poseCalib.left = null; poseCalib.right = null;
+    usePoseForPosition = false;
+    cameraBtn.textContent = 'Stand left, click';
+    cameraBtn.classList.remove('active');
+    detailLabel.textContent = 'calibration reset — stand at left limit and press ZR';
+  }
+  updateCalibHint();
+}
+
+var rallyBtn = document.getElementById('btn-rally');
+rallyBtn.onclick = function(){
+  rally.active = !rally.active;
+  rallyBtn.textContent = 'Mode: ' + (rally.active ? 'rally' : 'machine');
+  rallyBtn.classList.toggle('active', rally.active);
+
+  opponentGroup.visible = rally.active;
+  machine.visible = !rally.active;
+
+  if (rally.active){
+    rally.playerPoints = 0;
+    rally.opponentPoints = 0;
+    rally.shotsThisPoint = 0;
+    rally.opponentX = 0;
+    rally.opponentTargetX = 0;
+    opponentGroup.position.x = 0;
+    updateScoreDisplay();
+    detailLabel.textContent = 'rally mode — press A (or Feed) to start a point';
+  } else {
+    detailLabel.textContent = 'ball machine mode';
+  }
+};
+
+var cameraBtn = document.getElementById('btn-camera');
+cameraBtn.onclick = function(){
+  if (poseCamera){ stepCalibration(); return; }
+
+  cameraBtn.textContent = 'Starting...';
+  initPose().then(function(){
+    cameraBtn.textContent = 'Stand left, click';
+    cameraBtn.classList.add('active');
+    setCamPreview(true);
+    updateCalibHint();
+    detailLabel.textContent = 'camera on — stroke fusion active. ZR steps calibration, R toggles preview';
+  }).catch(function(err){
+    cameraBtn.textContent = 'Camera failed';
+    detailLabel.textContent = 'camera error: ' + err.message;
+  });
+};
+
+/* Time of day. Sun elevation drives the sky scattering, the directional
+   light direction/colour and the exposure together, so they never disagree. */
+var TIME_PRESETS = [
+  { name:'afternoon', elev:17, azim:152, turbidity:4.2, rayleigh:2.1, sunColor:0xFFE6C4, intensity:3.1, exposure:0.62, hemi:0.55 },
+  { name:'midday',    elev:58, azim:170, turbidity:3.0, rayleigh:1.4, sunColor:0xFFF6E8, intensity:3.8, exposure:0.5,  hemi:0.7  },
+  { name:'golden',    elev:7,  azim:145, turbidity:6.5, rayleigh:3.2, sunColor:0xFFC98A, intensity:2.6, exposure:0.75, hemi:0.4  },
+  { name:'overcast',  elev:34, azim:160, turbidity:14,  rayleigh:0.6, sunColor:0xE8EEF2, intensity:1.1, exposure:0.72, hemi:1.1  }
+];
+var timeIndex = 0;
+
+var todBtn = document.getElementById('btn-timeofday');
+todBtn.onclick = function(){
+  timeIndex = (timeIndex + 1) % TIME_PRESETS.length;
+  var tp = TIME_PRESETS[timeIndex];
+
+  SUN_ELEVATION_DEG = tp.elev;
+  SUN_AZIMUTH_DEG = tp.azim;
+  positionSun();
+
+  skyUniforms['turbidity'].value = tp.turbidity;
+  skyUniforms['rayleigh'].value = tp.rayleigh;
+
+  sun.color.setHex(tp.sunColor);
+  sun.intensity = tp.intensity;
+  sun.position.copy(sunVector).multiplyScalar(180);
+  renderer.toneMappingExposure = tp.exposure;
+  hemiLight.intensity = tp.hemi;
+
+  buildEnvironmentFromSky();
+  todBtn.textContent = 'Light: ' + tp.name;
+};
+
+var qualityBtn = document.getElementById('btn-quality');
+qualityBtn.onclick = function(){
+  QUALITY = (QUALITY === 'high') ? 'performance' : 'high';
+  qualityBtn.textContent = 'Quality: ' + QUALITY;
+  qualityBtn.classList.toggle('active', QUALITY === 'high');
+  // Performance mode also drops shadow resolution and skips post entirely.
+  if (QUALITY === 'performance'){
+    sun.shadow.mapSize.width = 1024;
+    sun.shadow.mapSize.height = 1024;
+    renderer.setPixelRatio(1);
+  } else {
+    sun.shadow.mapSize.width = 4096;
+    sun.shadow.mapSize.height = 4096;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  }
+  if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; }
+  resizeRenderer();
+};
+if (!postAvailable){
+  qualityBtn.textContent = 'Quality: basic';
+  qualityBtn.disabled = true;
+} else {
+  qualityBtn.classList.add('active');
+}
+
+document.getElementById('btn-fullscreen').onclick = function(){
+  document.body.classList.toggle('fs-mode');
+  setTimeout(resizeRenderer, 60);
+};
+
+window.addEventListener('keydown', function(e){
+  if (e.code === 'Space'){ e.preventDefault(); feedBall(); }
+});
+window.addEventListener('resize', resizeRenderer);
+
+/* =========================================================================
+   WEBSOCKET — raw IMU in, rumble out
+   ========================================================================= */
+var ws = null;
+
+function sendRumble(preset, duration_ms){
+  if (ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({ type:'rumble', preset:preset, side:'R', duration_ms:duration_ms || 120 }));
+  }
+}
+
+/* Shot-scaled rumble — server derives the freq/amp curve from these two
+   numbers, so a crushed winner and a shanked block feel genuinely different. */
+function sendScaledRumble(power, cleanliness){
+  if (ws && ws.readyState === WebSocket.OPEN){
+    ws.send(JSON.stringify({
+      type:'rumble', side:'R',
+      power: Math.max(0, Math.min(1, power)),
+      cleanliness: Math.max(0, Math.min(1, cleanliness))
+    }));
+  }
+}
+
+/* Joy-Con button mapping — so you don't have to walk back to the keyboard
+   between drills. Right Joy-Con assumed; left maps its own face buttons. */
+function handleButtonPress(button){
+  lastButtonPressMs = performance.now();
+
+  switch (button){
+    case 'A':
+    case 'DOWN':
+      feedBall();
+      break;
+    case 'B':
+    case 'RIGHT':
+      autoBtn.click();
+      break;
+    case 'X':
+    case 'UP':
+      // Cycle difficulty
+      var order = ['easy', 'medium', 'hard'];
+      var next = order[(order.indexOf(state.preset) + 1) % order.length];
+      setPreset(next);
+      detailLabel.textContent = 'difficulty -> ' + next;
+      break;
+    case 'Y':
+    case 'LEFT':
+      if (!soundEnabled) soundBtn.click();
+      break;
+    case 'ZR':
+    case 'ZL':
+      // Calibration stepping — the one you actually need on the controller,
+      // since you're standing across the room when you set the limits.
+      stepCalibration();
+      break;
+    case 'R':
+    case 'L':
+      setCamPreview(!showCamPreview);
+      break;
+    case 'RSTICK':
+    case 'LSTICK':
+      rallyBtn.click();
+      break;
+    case 'PLUS':
+    case 'MINUS':
+      handBtn.click();
+      break;
+    default:
+      break;
+  }
+}
+function connect(){
+  ws = new WebSocket('ws://localhost:8765');
+  ws.onopen = function(){
+    statusEl.textContent = 'Connected — A (or D-pad down) feeds a ball, B toggles auto-feed';
+  };
+  ws.onclose = function(){
+    statusEl.textContent = 'Disconnected — is tennis_bridge_server.py running? Retrying...';
+    setTimeout(connect, 2000);
+  };
+  ws.onerror = function(){ ws.close(); };
+  ws.onmessage = function(evt){
+    var msg;
+    try { msg = JSON.parse(evt.data); } catch(err){ return; }
+    if (msg.type === 'imu_sample') handleImuSample(msg);
+    else if (msg.type === 'button_press') handleButtonPress(msg.button);
+  };
+}
+
+connect();
+initComposer();
+resizeRenderer();
+animate();
+</script>
+
+</body>
+</html>
